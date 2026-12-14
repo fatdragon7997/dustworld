@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>仙途道錄 - 自製修仙 D&D 系統與角色庫</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Serif TC & Ma Shan Zheng for Xianxia aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', 'serif'],
+            calligraphy: ['"Ma Shan Zheng"', 'cursive'],
+          },
+          colors: {
+            ink: {
+              950: '#0a0c0e',
+              900: '#121519',
+              800: '#1b2026',
+              700: '#272e37',
+            },
+            jade: {
+              300: '#8ee3c8',
+              400: '#5ec9a8',
+              500: '#3aa687',
+              600: '#278269',
+              900: '#10382e',
+            },
+            gold: {
+              300: '#f5d782',
+              400: '#e6be5a',
+              500: '#c99e36',
+              600: '#9e7820',
+            },
+            cinnabar: {
+              500: '#c83e37',
+              600: '#a32c26',
+            },
+            parchment: {
+              100: '#f7f3e8',
+              200: '#ede4d0',
+              300: '#dfd1b4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0d1013;
+      color: #ede4d0;
+      font-family: 'Noto Serif TC', serif;
+      background-image: 
+        radial-gradient(ellipse at top, rgba(39, 130, 105, 0.15), transparent 60%),
+        radial-gradient(ellipse at bottom, rgba(201, 158, 54, 0.08), transparent 60%);
+      min-height: 100vh;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121519;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #278269;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3aa687;
+    }
+
+    .dao-card {
+      background: linear-gradient(165deg, rgba(27, 32, 38, 0.92) 0%, rgba(18, 21, 25, 0.96) 100%);
+      border: 1px solid rgba(201, 158, 54, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 0 20px rgba(58, 166, 135, 0.04);
+      position: relative;
+    }
+
+    .dao-card::before, .dao-card::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: #e6be5a;
+      border-style: solid;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+    .dao-card::before {
+      top: -1px;
+      left: -1px;
+      border-width: 2px 0 0 2px;
+      border-top-left-radius: 6px;
+    }
+    .dao-card::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 2px 2px 0;
+      border-bottom-right-radius: 6px;
+    }
+
+    .seal-stamp {
+      border: 2px solid #c83e37;
+      color: #c83e37;
+      font-family: 'Ma Shan Zheng', cursive;
+      box-shadow: inset 0 0 6px rgba(200, 62, 55, 0.3);
+      text-shadow: 0 0 2px rgba(200, 62, 55, 0.4);
+    }
+
+    .input-dao {
+      background: rgba(10, 12, 14, 0.65);
+      border-bottom: 1px solid rgba(201, 158, 54, 0.35);
+      color: #f7f3e8;
+      transition: all 0.2s ease;
+    }
+    .input-dao:focus {
+      outline: none;
+      border-bottom-color: #5ec9a8;
+      background: rgba(16, 56, 46, 0.25);
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-bagua {
+      animation: spinSlow 60s linear infinite;
+    }
+
+    @keyframes popUp {
+      0% { transform: translateY(20px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .toast-anim {
+      animation: popUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 檢視模式下隱藏純文字輸入框外框，呈現更乾淨的閱讀排版 */
+    .view-locked .input-dao {
+      border-bottom-color: transparent;
+      background: transparent;
+      pointer-events: none;
+    }
+    .view-locked textarea,
+    .view-locked input[data-lockable="true"] {
+      pointer-events: none;
+      border-color: rgba(201, 158, 54, 0.15);
+    }
+    .view-locked .edit-only {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-jade-600 selection:text-white pb-16">
+
+  <!-- Decorative Background Bagua SVG -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden flex items-center justify-center opacity-[0.03] z-0">
+    <svg class="w-[800px] h-[800px] spin-bagua" viewBox="0 0 200 200" fill="none" stroke="#e6be5a" stroke-width="1">
+      <circle cx="100" cy="100" r="95" />
+      <circle cx="100" cy="100" r="75" stroke-dasharray="4 4" />
+      <circle cx="100" cy="100" r="45" />
+      <path d="M100 55 A22.5 22.5 0 0 1 100 100 A22.5 22.5 0 0 0 100 145 A45 45 0 0 1 100 55 Z" fill="#e6be5a" fill-opacity="0.3"/>
+      <circle cx="100" cy="77.5" r="5" fill="#0d1013" />
+      <circle cx="100" cy="122.5" r="5" fill="#e6be5a" />
+      <polygon points="100,10 178,55 178,145 100,190 22,145 22,55" />
+    </svg>
+  </div>
+
+  <!-- Top Navigation & Action Bar -->
+  <header class="sticky top-0 z-30 bg-ink-950/90 backdrop-blur-md border-b border-gold-500/25 shadow-lg">
+    <div class="max-w-[1600px] mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="seal-stamp px-2 py-0.5 rounded text-xl font-bold select-none">仙錄</div>
+          <div>
+            <h1 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider leading-none">
+              太虛仙途・自製修仙系統
+            </h1>
+            <p class="text-xs text-jade-400/80 tracking-widest mt-0.5">專屬規則・角色庫與功法典籍</p>
+          </div>
+        </div>
+
+        <!-- 兩大核心分頁切換：角色庫 / 功法 -->
+        <nav class="flex items-center bg-ink-900 border border-gold-500/35 rounded-xl p-1 text-sm ml-1 sm:ml-4">
+          <button id="main-tab-roster" onclick="switchMainTab('roster')" class="px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-users"></i>
+            <span>角色庫</span>
+          </button>
+          <button id="main-tab-arts" onclick="switchMainTab('arts')" class="px-4 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-book-sparkles"></i>
+            <span>功法</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Toolbar Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 當前登入玩家名字與切換按鈕 -->
+        <button onclick="openPlayerLoginModal()" id="player-status-btn" class="px-3 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 border border-jade-500/40 text-jade-300 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5" title="雲端連線中... 點擊切換玩家名字">
+          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>玩家：<strong id="current-player-label" class="text-gold-300">未登錄</strong></span>
+          <span id="gm-badge" class="hidden px-1.5 py-0.2 rounded bg-gold-500 text-ink-950 text-[10px] font-black">GM</span>
+          <i class="fa-solid fa-repeat text-[10px] text-parchment-300/60 ml-0.5"></i>
+        </button>
+
+        <button onclick="openCreateCharacterModal()" class="px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-bold transition flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>建立角色</span>
+        </button>
+
+        <label class="px-2.5 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-jade-500/30 text-jade-300 text-sm transition flex items-center gap-1.5 cursor-pointer" title="匯入角色卡 .json 存檔">
+          <i class="fa-solid fa-upload"></i>
+          <span class="hidden sm:inline">匯入存檔</span>
+          <input type="file" accept=".json" onchange="importJSONFile(event)" class="hidden" />
+        </label>
+
+        <button onclick="rollCustomDice('1d20', '天道問卜 (d20)')" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-gold-500/40 text-gold-300 text-sm font-medium transition flex items-center gap-1.5">
+          <i class="fa-solid fa-dice-d20 text-gold-400"></i>
+          <span class="hidden sm:inline">擲骰</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 大分頁 1：角色庫 (Roster & Sheet) ==================== -->
+  <div id="page-roster" class="relative z-10 max-w-[1600px] mx-auto px-6 pt-6">
+
+    <!-- 角色庫列表視圖 -->
+    <section id="roster-library-view" class="space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gold-500/20 pb-4">
+        <div>
+          <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider">
+            <i class="fa-solid fa-id-badge text-jade-400 mr-2"></i>修士角色庫
+          </h2>
+          <p id="roster-subtitle" class="text-xs sm:text-sm text-parchment-300/75 mt-1">輸入相同的「玩家名字」即可在任何裝置查看與編輯屬於自己的角色卡。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 僅 GM (dragon) 可見的檢視篩選：我的角色 / 全部團員角色 (GM總覽) -->
+          <div id="gm-roster-filter-bar" class="hidden items-center bg-ink-900 border border-gold-500/30 rounded-xl p-1 text-xs">
+            <button id="filter-roster-mine" onclick="setRosterFilter('mine')" class="px-3 py-1.5 rounded-lg bg-jade-600 text-white font-bold transition">
+              我的角色 (<span id="count-mine">0</span>)
+            </button>
+            <button id="filter-roster-all" onclick="setRosterFilter('all')" class="px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition">
+              全部團員角色 (<span id="count-all">0</span>)
+            </button>
+          </div>
+
+          <button onclick="openCreateCharacterModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm transition shadow-lg flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i>建立新角色
+          </button>
+        </div>
+      </div>
+
+      <!-- 空狀態引導畫面 -->
+      <div id="empty-roster-state" class="dao-card rounded-2xl p-10 text-center space-y-4 max-w-xl mx-auto my-8">
+        <div class="w-16 h-16 rounded-full bg-jade-900/50 border border-jade-400/40 flex items-center justify-center mx-auto text-3xl text-gold-400">
+          <i class="fa-solid fa-yin-yang"></i>
+        </div>
+        <h3 id="empty-roster-title" class="font-calligraphy text-2xl text-gold-300">尚無你的修士命盤紀錄</h3>
+        <p id="empty-roster-desc" class="text-sm text-parchment-200/80 leading-relaxed">
+          點擊下方按鈕建立你的第一張角色卡，建立後系統會自動同步保存至你的玩家名下。
+        </p>
+        <div class="pt-2">
+          <button onclick="openCreateCharacterModal()" class="px-6 py-2.5 rounded-xl bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm transition shadow-lg">
+            <i class="fa-solid fa-user-plus mr-1.5"></i>立即建立我的角色
+          </button>
+        </div>
+      </div>
+
+      <!-- 角色卡片列表 -->
+      <div id="roster-grid-container" class="grid grid-cols-1 md:grid-cols-2 gap-6 hidden"></div>
+    </section>
+
+    <!-- 單一角色卡詳情視圖 (預設檢視模式，需修改時點擊「編輯」) -->
+    <main id="single-sheet-main" class="space-y-6 hidden view-locked">
+
+      <!-- 角色卡頂部控制列：返回角色庫 / 檢視與編輯切換 / 匯出與匯入 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-ink-900/90 border border-gold-500/30 rounded-xl px-4 py-2.5">
+        <button onclick="backToRosterLibrary()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-left text-gold-400"></i>
+          <span>返回角色庫</span>
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="sheet-mode-badge" class="text-xs px-2.5 py-1 rounded-full bg-ink-950 border border-jade-500/30 text-jade-300 font-semibold">
+            <i class="fa-solid fa-eye mr-1"></i>檢視模式（數值鎖定防誤觸）
+          </span>
+
+          <button id="btn-toggle-edit" onclick="toggleSheetEditMode()" class="px-4 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+            <i class="fa-solid fa-pen-to-square"></i>
+            <span>編輯角色卡</span>
+          </button>
+
+          <button onclick="openImportModal()" class="edit-only px-3 py-1.5 rounded-lg bg-jade-900/80 hover:bg-jade-600 border border-jade-400/50 text-jade-300 hover:text-white text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-import"></i>
+            <span>貼上文字填入</span>
+          </button>
+
+          <button onclick="exportJSON()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm transition flex items-center gap-1.5" title="下載此角色卡備份檔">
+            <i class="fa-solid fa-download"></i>
+            <span class="hidden sm:inline">匯出</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Top Character Header Card (道號、境界、靈根、宗門) -->
+      <section class="dao-card rounded-2xl p-5">
+        <div class="flex flex-col md:flex-row gap-5 items-center md:items-stretch">
+          <!-- Character Portrait -->
+          <div class="relative group shrink-0">
+            <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-xl overflow-hidden border-2 border-gold-500/50 bg-ink-950 shadow-inner flex items-center justify-center">
+              <img id="char-avatar" src="https://placehold.co/160x160/121519/e6be5a?text=道" alt="修士法相" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/160x160/121519/e6be5a?text=道'">
+            </div>
+            <button onclick="promptAvatarUrl()" class="edit-only absolute bottom-1.5 right-1.5 bg-ink-950/90 hover:bg-jade-600 text-gold-300 hover:text-white border border-gold-500/40 rounded-lg px-2 py-1 text-xs opacity-90 transition" title="更換法相圖片網址">
+              <i class="fa-solid fa-image"></i>
+            </button>
+          </div>
+
+          <!-- Basic Info Grid -->
+          <div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label class="text-xs text-jade-400 block">修士道號 / 姓名</label>
+              <input type="text" data-field="name" data-lockable="true" value="無名散修" class="input-dao w-full text-lg font-bold text-gold-300 py-1 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-jade-400 block">主修功法（職業）</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" data-field="class" data-lockable="true" oninput="renderUnlockedArtsOnSheet()" placeholder="例如：蛟龍拳法" value="" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+                <button onclick="openSelectClassForSheetModal()" class="shrink-0 px-2 py-1 rounded bg-jade-900/80 hover:bg-jade-600 border border-jade-400/40 text-jade-300 hover:text-white text-xs font-bold transition" title="從藏經閣選擇並加入功法">
+                  <i class="fa-solid fa-book-medical"></i> 選功法
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-jade-400 block">等級 & 境界稱號</label>
+              <div class="flex items-center gap-1.5">
+                <input type="number" id="input-level" data-field="level" data-lockable="true" value="1" min="1" max="20" oninput="recalculateAll()" class="input-dao w-16 text-center text-base font-bold text-gold-300 py-1 px-1 rounded-t" />
+                <span id="realm-title" class="text-xs text-jade-300 font-semibold whitespace-nowrap">(凡人)</span>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-jade-400 block">種族 / 靈根體質</label>
+              <input type="text" data-field="race" data-lockable="true" value="人類 (Human)" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-parchment-300/70 block">年齡 & 出身宗門</label>
+              <input type="text" data-field="background" data-lockable="true" placeholder="建議15-20歲・出身背景" value="" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-parchment-300/70 block">出身背景 / 宗門</label>
+              <input type="text" data-field="background" data-lockable="true" value="青雲門外門弟子" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-parchment-300/70 block">心性陣營 (Alignment)</label>
+              <input type="text" data-field="alignment" data-lockable="true" value="守序中立 (順應天道)" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-parchment-300/70 block">修為經驗 (XP)</label>
+              <input type="text" data-field="xp" data-lockable="true" value="0 / 300" class="input-dao w-full text-sm font-semibold py-1.5 px-1.5 rounded-t" />
+            </div>
+            <div>
+              <label class="text-xs text-parchment-300/70 block">境界修為 (熟練 / 炁加值)</label>
+              <div class="py-1 px-2 bg-jade-900/40 border border-jade-500/30 rounded text-xs sm:text-sm font-bold text-jade-300 flex items-center justify-between gap-2">
+                <span>熟練 <strong id="prof-bonus-display" class="text-parchment-100">+2</strong></span>
+                <span class="text-gold-300">炁加值 <strong id="qi-bonus-display">+0</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 角色卡內部小分頁導覽：核心戰鬥與功法 / 個人背景與行囊 -->
+      <div class="flex items-center gap-2 border-b border-gold-500/25 pb-2">
+        <button id="sheet-subtab-combat" onclick="switchSheetSubTab('combat')" class="px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-khanda"></i>
+          <span>屬性・戰鬥與功法</span>
+        </button>
+        <button id="sheet-subtab-bio" onclick="switchSheetSubTab('bio')" class="px-4 py-1.5 rounded-lg bg-ink-900/80 text-parchment-200 hover:text-gold-300 border border-gold-500/20 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-feather-pointed"></i>
+          <span>個人背景・天賦與行囊</span>
+        </button>
+      </div>
+
+      <!-- 小分頁 A：屬性・戰鬥與功法 (精簡緊湊版面) -->
+      <div id="sheet-panel-combat" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- LEFT COLUMN (5 cols): 緊湊版六維根骨、豁免與道法技能 -->
+        <div class="lg:col-span-5 space-y-4">
+          
+          <!-- 6 Core Abilities (六維根骨 - 精簡高度) -->
+          <div class="dao-card rounded-2xl p-3.5">
+            <div class="flex items-center justify-between border-b border-gold-500/20 pb-1.5 mb-2.5">
+              <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider">
+                <i class="fa-solid fa-yin-yang text-jade-400 mr-1.5"></i>六維根骨屬性
+              </h2>
+              <span class="text-[11px] text-parchment-300/60">點擊調整值檢定</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2" id="abilities-container"></div>
+          </div>
+
+          <!-- Saving Throws (護道豁免 - 緊湊排列) -->
+          <div class="dao-card rounded-2xl p-3.5">
+            <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider border-b border-gold-500/20 pb-1.5 mb-2.5">
+              <i class="fa-solid fa-shield-halved text-jade-400 mr-1.5"></i>護道豁免檢定
+            </h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs" id="saves-container"></div>
+          </div>
+
+          <!-- Skills (修真百藝 / 技能 - 緊湊雙欄) -->
+          <div class="dao-card rounded-2xl p-3.5">
+            <div class="flex items-center justify-between border-b border-gold-500/20 pb-1.5 mb-2">
+              <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider">
+                <i class="fa-solid fa-book-journal-whills text-jade-400 mr-1.5"></i>神通與技能檢定
+              </h2>
+              <span class="edit-only text-[11px] text-jade-400">點圓圈切換熟練</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-xs" id="skills-container"></div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN (7 cols): 氣血靈力、法寶招式與功法 -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- Combat Vitals: AC, Initiative, Speed, HP, Qi -->
+          <div class="dao-card rounded-2xl p-4 space-y-3.5">
+            <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider border-b border-gold-500/20 pb-1.5">
+              <i class="fa-solid fa-fire-flame-curved text-cinnabar-500 mr-1.5"></i>護體與氣血真元
+            </h2>
+
+            <!-- Top 3 Combat Stats -->
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="bg-ink-950/80 border border-gold-500/30 rounded-xl p-2 flex flex-col justify-between">
+                <div class="text-xs text-parchment-300/70">護體防禦 (AC)</div>
+                <input type="number" id="ac-input" data-field="ac" data-lockable="true" value="10" class="w-full text-center bg-transparent text-xl font-black text-gold-300 focus:outline-none mt-0.5" />
+                <div id="ac-formula-note" class="text-[10px] text-jade-300/90 leading-tight mt-0.5">10 + 身法 + 炁</div>
+              </div>
+              <button onclick="rollInitiative()" class="bg-ink-950/80 hover:bg-jade-900/30 border border-jade-500/30 rounded-xl p-2 transition group flex flex-col justify-center">
+                <div class="text-xs text-jade-300 group-hover:underline">神識先攻</div>
+                <div id="init-display" class="text-xl font-black text-jade-400 mt-0.5">+0</div>
+              </button>
+              <div class="bg-ink-950/80 border border-gold-500/30 rounded-xl p-2 flex flex-col justify-center">
+                <div class="text-xs text-parchment-300/70">遁速 (尺)</div>
+                <input type="text" data-field="speed" data-lockable="true" value="30 尺" class="w-full text-center bg-transparent text-lg font-bold text-parchment-100 focus:outline-none mt-0.5" />
+              </div>
+            </div>
+
+            <!-- HP & DouQi Side by Side on Desktop -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- HP -->
+              <div class="bg-ink-950/70 border border-cinnabar-500/40 rounded-xl p-2.5">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-red-300 font-bold"><i class="fa-solid fa-heart-pulse mr-1"></i>氣血 (HP)</span>
+                  <span class="text-parchment-300/70">護盾: <input type="number" data-field="tempHp" value="0" class="w-9 text-center bg-ink-800 rounded text-jade-300" /></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" data-field="hpCurrent" id="hp-curr" value="6" oninput="updateBars()" class="w-full text-center text-xl font-bold bg-ink-900 border border-cinnabar-500/30 rounded-lg py-0.5 text-red-400" />
+                  <span class="text-lg text-parchment-300/50">/</span>
+                  <input type="number" data-field="hpMax" data-lockable="true" id="hp-max" value="6" oninput="updateBars()" class="w-full text-center text-xl font-bold bg-ink-900 border border-cinnabar-500/30 rounded-lg py-0.5 text-parchment-100" />
+                </div>
+                <div id="hp-formula-note" class="text-[10px] text-parchment-300/65 mt-1 text-right">公式：Lv × (6 + 根骨) + 炁</div>
+                <div class="w-full h-1.5 bg-ink-900 rounded-full overflow-hidden mt-1.5">
+                  <div id="hp-bar" class="h-full bg-gradient-to-r from-cinnabar-600 to-red-400 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+              </div>
+
+              <!-- Spiritual Qi / Class Resource (鬪氣等功法專屬資源) -->
+              <div class="bg-ink-950/70 border border-jade-500/40 rounded-xl p-2.5">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="text-jade-300 font-bold"><i class="fa-solid fa-wind mr-1"></i><span id="class-resource-label">功法資源</span></span>
+                  <span class="text-parchment-300/70">生命骰: <input type="text" data-field="hitDice" data-lockable="true" value="1d8" class="w-12 text-center bg-ink-800 rounded text-gold-300" /></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" data-field="qiCurrent" id="qi-curr" value="0" oninput="updateBars()" class="w-full text-center text-xl font-bold bg-ink-900 border border-jade-500/30 rounded-lg py-0.5 text-jade-300" />
+                  <span class="text-lg text-parchment-300/50">/</span>
+                  <input type="number" data-field="qiMax" data-lockable="true" id="qi-max" value="0" oninput="updateBars()" class="w-full text-center text-xl font-bold bg-ink-900 border border-jade-500/30 rounded-lg py-0.5 text-parchment-100" />
+                </div>
+                <div class="w-full h-1.5 bg-ink-900 rounded-full overflow-hidden mt-2">
+                  <div id="qi-bar" class="h-full bg-gradient-to-r from-jade-600 to-jade-300 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Death Saves (心魔渡劫) -->
+            <div class="flex items-center justify-between bg-ink-950/60 px-3 py-1.5 rounded-xl border border-gold-500/20 text-xs">
+              <span class="text-gold-300 font-semibold">心魔渡劫 (死亡豁免)</span>
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-1 text-jade-300">
+                  <span>生機</span>
+                  <input type="checkbox" class="accent-jade-500 w-3.5 h-3.5">
+                  <input type="checkbox" class="accent-jade-500 w-3.5 h-3.5">
+                  <input type="checkbox" class="accent-jade-500 w-3.5 h-3.5">
+                </label>
+                <label class="flex items-center gap-1 text-red-400">
+                  <span>隕落</span>
+                  <input type="checkbox" class="accent-cinnabar-500 w-3.5 h-3.5">
+                  <input type="checkbox" class="accent-cinnabar-500 w-3.5 h-3.5">
+                  <input type="checkbox" class="accent-cinnabar-500 w-3.5 h-3.5">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Attacks & Divine Techniques (本命法寶與殺伐招式) -->
+          <div class="dao-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-gold-500/20 pb-1.5">
+              <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider">
+                <i class="fa-solid fa-khanda text-jade-400 mr-1.5"></i>法寶與殺伐招式
+              </h2>
+              <button onclick="addAttackRow()" class="edit-only px-2.5 py-1 rounded bg-jade-900/80 hover:bg-jade-600 text-jade-300 hover:text-white text-xs font-semibold transition">
+                + 新增招式
+              </button>
+            </div>
+            <div id="attacks-container" class="space-y-2"></div>
+          </div>
+
+          <!-- Cultivation Arts & Spells (功法心法與道術神通 - 依等級動態解鎖並支援直接擲骰) -->
+          <div class="dao-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gold-500/20 pb-1.5">
+              <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider">
+                <i class="fa-solid fa-scroll text-jade-400 mr-1.5"></i>已修功法與道術神通
+              </h2>
+              <div class="flex items-center gap-2 text-xs">
+                <button onclick="openSelectClassForSheetModal()" class="px-2.5 py-1 rounded bg-jade-700 hover:bg-jade-600 text-white font-bold transition flex items-center gap-1 shadow">
+                  <i class="fa-solid fa-plus"></i>加入功法 / 招式
+                </button>
+                <span class="bg-ink-950 px-2 py-0.5 rounded border border-gold-500/30 text-gold-300">法術DC: <strong id="spell-dc">12</strong></span>
+                <span class="bg-ink-950 px-2 py-0.5 rounded border border-jade-500/30 text-jade-300">命中: <strong id="spell-atk">+4</strong></span>
+              </div>
+            </div>
+
+            <!-- 動態已解鎖招式與被動卡片區 (隨角色等級自動更新，可直接點擊擲骰) -->
+            <div id="unlocked-arts-list" class="space-y-2"></div>
+
+            <!-- 額外自訂功法筆記欄 -->
+            <div class="pt-1">
+              <label class="text-[11px] text-parchment-300/60 block mb-1">自訂秘術・神通筆記與補充紀錄</label>
+              <textarea data-field="spells" rows="4" placeholder="在此補充記錄額外心法、符籙或特殊效果..." class="w-full bg-ink-950/75 border border-gold-500/25 rounded-xl p-2.5 text-xs sm:text-sm text-parchment-100 focus:outline-none focus:border-jade-400 leading-relaxed"></textarea>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 小分頁 B：個人背景・天賦與行囊 (獨立整理空間) -->
+      <div id="sheet-panel-bio" class="grid grid-cols-1 lg:grid-cols-12 gap-5 hidden">
+        <!-- 左欄：靈石資產與儲物戒 -->
+        <div class="lg:col-span-5 space-y-5">
+          <!-- Spirit Stones & Wealth -->
+          <div class="dao-card rounded-2xl p-4">
+            <h2 class="font-calligraphy text-xl text-gold-400 tracking-wider border-b border-gold-500/20 pb-2 mb-3">
+              <i class="fa-solid fa-gem text-jade-400 mr-1.5"></i>靈石與奇珍資產
+            </h2>
+            <div class="grid grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-ink-950/75 border border-purple-500/30 rounded-xl p-2">
+                <div class="text-purple-300 font-semibold">上品靈石</div>
+                <input type="number" data-field="stoneHigh" data-lockable="true" value="0" class="w-full text-center bg-transparent text-base font-bold text-parchment-100 mt-1 focus:outline-none" />
+              </div>
+              <div class="bg-ink-950/75 border border-jade-500/30 rounded-xl p-2">
+                <div class="text-jade-300 font-semibold">中品靈石</div>
+                <input type="number" data-field="stoneMid" data-lockable="true" value="5" class="w-full text-center bg-transparent text-base font-bold text-parchment-100 mt-1 focus:outline-none" />
+              </div>
+              <div class="bg-ink-950/75 border border-gold-500/30 rounded-xl p-2">
+                <div class="text-gold-300 font-semibold">下品靈石</div>
+                <input type="number" data-field="stoneLow" data-lockable="true" value="120" class="w-full text-center bg-transparent text-base font-bold text-parchment-100 mt-1 focus:outline-none" />
+              </div>
+              <div class="bg-ink-950/75 border border-parchment-300/20 rounded-xl p-2">
+                <div class="text-parchment-300 font-semibold">凡俗金銀</div>
+                <input type="number" data-field="silver" data-lockable="true" value="50" class="w-full text-center bg-transparent text-base font-bold text-parchment-100 mt-1 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Storage Ring / Inventory -->
+          <div class="dao-card rounded-2xl p-4 space-y-3">
+            <h2 class="font-calligraphy text-xl text-gold-400 tracking-wider border-b border-gold-500/20 pb-2">
+              <i class="fa-solid fa-ring text-jade-400 mr-1.5"></i>儲物戒・丹藥與法器行囊
+            </h2>
+            <textarea data-field="equipment" rows="9" placeholder="記錄本命法器、護身符籙、回氣丹藥與秘境奇珍..." class="w-full bg-ink-950/75 border border-gold-500/25 rounded-xl p-3 text-sm text-parchment-100 focus:outline-none focus:border-jade-400 leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <!-- 右欄：天賦靈根特性與個人背景生平 -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Features & Traits -->
+          <div class="dao-card rounded-2xl p-4 space-y-3">
+            <h2 class="font-calligraphy text-xl text-gold-400 tracking-wider border-b border-gold-500/20 pb-2">
+              <i class="fa-solid fa-star-of-life text-jade-400 mr-1.5"></i>天賦靈根・宗門秘傳與專長
+            </h2>
+            <textarea data-field="features" rows="6" placeholder="記錄種族天賦、專長與自訂修仙房規能力..." class="w-full bg-ink-950/75 border border-gold-500/25 rounded-xl p-3 text-sm text-parchment-100 focus:outline-none focus:border-jade-400 leading-relaxed"></textarea>
+          </div>
+
+          <!-- Backstory & Notes -->
+          <div class="dao-card rounded-2xl p-4 space-y-3">
+            <h2 class="font-calligraphy text-xl text-gold-400 tracking-wider border-b border-gold-500/20 pb-2">
+              <i class="fa-solid fa-feather-pointed text-jade-400 mr-1.5"></i>個人背景・仙途歷練與道心筆記
+            </h2>
+            <textarea data-field="backstory" rows="8" placeholder="記錄角色出身背景、生平經歷、師門因果、道心誓言與重要事件..." class="w-full bg-ink-950/75 border border-gold-500/25 rounded-xl p-3 text-sm text-parchment-100 focus:outline-none focus:border-jade-400 leading-relaxed"></textarea>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ==================== 大分頁 2：功法典籍 (功法總覽 -> 點入查看該功法內容) ==================== -->
+  <section id="page-arts" class="relative z-10 max-w-[1600px] mx-auto px-6 pt-6 space-y-6 hidden">
+    
+    <!-- 第一層：功法總覽列表 (只顯示大功法卡片，如：蛟龍拳法) -->
+    <div id="arts-library-list-view" class="space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gold-500/20 pb-4">
+        <div>
+          <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider">
+            <i class="fa-solid fa-book-sparkles text-jade-400 mr-2"></i>藏經閣
+          </h2>
+          <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">本系統中「功法」等同於「職業」。點擊下方功法典籍，即可進入查看該功法的境界成長表與所有招式內容。</p>
+        </div>
+        <button onclick="openNewClassModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-jade-600 to-jade-500 hover:from-jade-500 hover:to-jade-400 text-white font-bold text-sm transition shadow-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-scroll"></i>建立新功法（新職業）
+        </button>
+      </div>
+
+      <!-- 大功法卡片網格（兩排並排） -->
+      <div id="classes-grid-container" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+    </div>
+
+    <!-- 第二層：單一功法內部詳情視圖 (點入《蛟龍拳法》後才顯示裡面的境界表與招式) -->
+    <div id="art-class-detail-view" class="space-y-6 hidden">
+      <!-- 頂部返回與操作列 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-ink-900/90 border border-gold-500/30 rounded-xl px-4 py-2.5">
+        <button onclick="backToClassesList()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-left text-gold-400"></i>
+          <span>返回功法列表</span>
+        </button>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAddArtModal()" class="gm-only hidden px-3.5 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-jade-500/40 text-jade-300 text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i><span>新增境界招式</span>
+          </button>
+          <button onclick="applyCurrentClassToCharacter()" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-xs sm:text-sm transition shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-user-check"></i><span>設為當前角色主修功法</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 該功法的簡介與境界成長表 -->
+      <div id="active-class-overview" class="dao-card rounded-2xl p-5 space-y-4"></div>
+
+      <!-- 境界階段篩選與搜尋 -->
+      <div class="dao-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs" id="art-category-filters"></div>
+
+        <div class="relative w-full sm:w-64">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-parchment-300/50 text-xs"></i>
+          <input type="text" id="art-search-input" oninput="renderArtsDetailContent()" placeholder="搜尋招式名稱或效果..." class="w-full bg-ink-950/80 border border-gold-500/30 rounded-lg pl-8 pr-3 py-1.5 text-xs text-parchment-100 focus:outline-none focus:border-jade-400" />
+        </div>
+      </div>
+
+      <!-- 招式與境界內容清單 -->
+      <div id="arts-grid-container" class="space-y-5"></div>
+    </div>
+  </section>
+
+  <!-- Create New Character Modal (建立新角色視窗 + 自製修仙建卡規範提示) -->
+  <div id="create-character-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-lg w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
+        <h3 class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-user-plus text-jade-400 mr-2"></i>凝聚修士命盤（建立角色）
+        </h3>
+        <button onclick="closeCreateCharacterModal()" class="text-parchment-300 hover:text-white text-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 自製修仙建卡規範提示卡 -->
+      <div class="bg-ink-950/90 border border-jade-500/35 rounded-xl p-3 text-xs text-parchment-200/90 space-y-1">
+        <div class="font-bold text-jade-300"><i class="fa-solid fa-compass mr-1"></i>太虛修仙創角守則：</div>
+        <ul class="list-disc list-inside space-y-0.5 text-[11px] text-parchment-300/85">
+          <li><strong>屬性購點</strong>：採用 Point Buy 購點，種族固定為<strong>人類（配點自選 1項+2 與 1項+1）</strong>。</li>
+          <li><strong>年齡與背景</strong>：建議 <strong>15–20 歲</strong>（太老恐無壽元修煉），禁止邪惡陣營，非龍傲天背景即可。</li>
+          <li><strong>技能與豁免</strong>：自選 <strong>3 項技能熟練</strong>（煉丹、煉器創角不可選）、<strong>1 項豁免熟練</strong>。</li>
+        </ul>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">修士道號 / 姓名 *</label>
+            <input type="text" id="new-char-name" placeholder="例如：林風、蘇清寒" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+          </div>
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">初始等級（1=凡人，2=煉氣初期）</label>
+            <input type="number" id="new-char-level" min="1" max="13" value="2" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">主修功法（職業）</label>
+            <select id="new-char-class" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400"></select>
+          </div>
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">心性陣營（禁邪惡）</label>
+            <input type="text" id="new-char-alignment" value="中立善良" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-jade-300 block mb-1">年齡與出身背景</label>
+          <input type="text" id="new-char-bg" placeholder="例如：17歲・山村獵戶之子，機緣拜入武館" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeCreateCharacterModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
+        <button onclick="confirmCreateCharacter()" class="px-5 py-2 rounded-lg bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm shadow-lg">
+          <i class="fa-solid fa-check mr-1.5"></i>建立角色卡
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Select Class / Art Modal Inside Character Sheet (角色卡內選擇主修功法) -->
+  <div id="select-class-sheet-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-xl w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
+        <h3 class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-book-sparkles text-jade-400 mr-2"></i>選擇修習功法（職業）
+        </h3>
+        <button onclick="closeSelectClassForSheetModal()" class="text-parchment-300 hover:text-white text-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-parchment-300/80">選擇功法後，系統會自動帶入該功法的專屬資源（如鬪氣）、對應等級武技與特殊 AC 計算公式。</p>
+      <div id="sheet-class-picker-list" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Art (新增或修改功法招式數值) Modal -->
+  <div id="add-art-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-lg w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
+        <h3 id="art-modal-title" class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-scroll text-jade-400 mr-2"></i>新增功法招式 / 境界能力
+        </h3>
+        <button onclick="closeAddArtModal()" class="text-parchment-300 hover:text-white text-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="art-form-id" value="" />
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="text-xs text-jade-300 block mb-1">招式 / 特性名稱</label>
+          <input type="text" id="art-form-name" placeholder="例如：蛟龍飛腳" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">所屬功法（職業）</label>
+            <select id="art-form-class" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400"></select>
+          </div>
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">招式類型</label>
+            <input type="text" id="art-form-realm" placeholder="例如：拳法 / 武技 / 被動" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">解鎖境界階段</label>
+            <select id="art-form-cat" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400">
+              <option value="煉氣期初期">煉氣期初期 (Lv2)</option>
+              <option value="煉氣期中期">煉氣期中期 (Lv3)</option>
+              <option value="煉氣期後期">煉氣期後期 (Lv4)</option>
+              <option value="煉氣期大圓滿">煉氣期大圓滿 (Lv5)</option>
+              <option value="築基期前期">築基期前期 (Lv6)</option>
+              <option value="築基期中期">築基期中期 (Lv7)</option>
+              <option value="築基期後期">築基期後期 (Lv8)</option>
+              <option value="築基期大圓滿">築基期大圓滿 (Lv9)</option>
+              <option value="結丹期初期">結丹期初期 (Lv10)</option>
+              <option value="結丹期中期">結丹期中期 (Lv11)</option>
+              <option value="結丹期後期">結丹期後期 (Lv12)</option>
+              <option value="結丹期大圓滿">結丹期大圓滿 (Lv13)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">解鎖等級 (Lv)</label>
+            <input type="number" id="art-form-level" min="1" max="20" value="2" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">施法時間 / 鬪氣消耗</label>
+            <input type="text" id="art-form-cost" placeholder="例如：1個主動作 / 2點鬪氣" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-jade-300 block mb-1">施法條件 / 距離</label>
+            <input type="text" id="art-form-tier" placeholder="例如：手勢、聲音 / 5ft" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-jade-300 block mb-1">規則與數值效果詳述</label>
+          <textarea id="art-form-desc" rows="4" placeholder="描述規則效果、傷害公式或被動加成..." class="w-full bg-ink-950 border border-gold-500/40 rounded-lg p-2.5 text-parchment-100 focus:outline-none focus:border-jade-400"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeAddArtModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
+        <button onclick="saveCustomArt()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm shadow">
+          保存修改
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create New Cultivation Class (建立新功法/職業) Modal -->
+  <div id="new-class-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-lg w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
+        <h3 class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-book-medical text-jade-400 mr-2"></i>開創自製功法（新職業）
+        </h3>
+        <button onclick="closeNewClassModal()" class="text-parchment-300 hover:text-white text-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="text-xs text-jade-300 block mb-1">功法（職業）名稱</label>
+          <input type="text" id="new-class-name" placeholder="例如：太乙劍訣、玄陰符經、九轉金丹訣..." class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100 focus:outline-none focus:border-jade-400" />
+        </div>
+        <div>
+          <label class="text-xs text-jade-300 block mb-1">流派定位 / 職業簡介</label>
+          <textarea id="new-class-desc" rows="3" placeholder="簡述此功法的戰鬥風格、核心屬性（如 STR / WIS）與修煉特色..." class="w-full bg-ink-950 border border-gold-500/40 rounded-lg p-2.5 text-parchment-100 focus:outline-none focus:border-jade-400"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeNewClassModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
+        <button onclick="createNewCultivationClass()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm shadow">
+          建立功法（職業）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paste Text Import Modal -->
+  <div id="import-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-2xl w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
+        <h3 class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-wand-magic-sparkles text-jade-400 mr-2"></i>貼上文字自動填入角色卡
+        </h3>
+        <button onclick="closeImportModal()" class="text-parchment-300 hover:text-white text-xl">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-parchment-200/90 leading-relaxed">
+        把角色設定文字貼在下方，系統會自動抓取<strong>道號、種族、職業、等級、AC、氣血與六維屬性</strong>填入目前這張角色卡，並把完整原文備份到個人筆記區：
+      </p>
+
+      <textarea id="import-raw-text" rows="8" placeholder="在此貼上角色資料文字（例如：道號：林風、等級：3、武力：14、身法：16...）" class="w-full bg-ink-950 border border-jade-500/40 rounded-xl p-3 text-xs sm:text-sm text-parchment-100 focus:outline-none focus:border-gold-400"></textarea>
+
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button onclick="closeImportModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
+        <button onclick="parseSheetData()" class="px-5 py-2 rounded-lg bg-gradient-to-r from-jade-600 to-jade-500 hover:from-jade-500 hover:to-jade-400 text-white font-bold text-sm shadow-lg">
+          <i class="fa-solid fa-check mr-1.5"></i>智能解析並填入
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avatar URL Modal -->
+  <div id="avatar-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-md w-full p-6 space-y-4 bg-ink-900 border-gold-500/50">
+      <h3 class="font-calligraphy text-2xl text-gold-400">更換修士法相圖片</h3>
+      <input type="text" id="avatar-url-input" placeholder="請輸入圖片網址 (https://...)" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg p-2.5 text-sm text-parchment-100 focus:outline-none" />
+      <div class="flex justify-end gap-3">
+        <button onclick="closeAvatarModal()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm">取消</button>
+        <button onclick="saveAvatarUrl()" class="px-5 py-2 rounded-lg bg-jade-600 text-white font-bold text-sm">套用圖片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Player Name Login Modal (進入前輸入玩家名字，支援跨裝置讀取自己角色) -->
+  <div id="player-login-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-md w-full p-6 space-y-4 bg-ink-900 border-gold-400/60 shadow-2xl">
+      <div class="text-center space-y-2 border-b border-gold-500/20 pb-3">
+        <div class="seal-stamp inline-block px-3 py-0.5 rounded text-2xl font-bold select-none">仙籍</div>
+        <h3 class="font-calligraphy text-3xl text-gold-400 tracking-wider">請輸入玩家名字</h3>
+        <p class="text-xs text-parchment-200/80 leading-relaxed">
+          輸入你的專屬玩家名字（例如：阿明、小美），系統將自動載入你名下的所有角色卡；之後在任何電腦或手機輸入相同名字即可同步讀取！
+        </p>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-jade-300 block">玩家名字 / 暱稱</label>
+        <input type="text" id="player-name-input" onkeydown="if(event.key==='Enter') confirmPlayerLogin()" placeholder="請輸入你的玩家名字..." class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="btn-cancel-player-login" onclick="closePlayerLoginModal()" class="hidden px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
+        <button onclick="confirmPlayerLogin()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm shadow-lg">
+          <i class="fa-solid fa-door-open mr-1.5"></i>進入仙途
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Dice Toast Notification Container -->
+  <div id="dice-toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Core Constants & Realm Table (自製修仙境界等級表) ---
+    const GM_PLAYER_NAME = 'dragon';
+    const PLAYER_NAME_STORAGE_KEY = 'xianxia_player_name_v1';
+    const LOCAL_FALLBACK_KEY = 'xianxia_codex_roster_v3';
+
+    const REALM_TABLE = [
+      { level: 1, name: '凡人', qiBonus: null, douQi: 0 },
+      { level: 2, name: '煉氣期初期', qiBonus: 0, douQi: 4 },
+      { level: 3, name: '煉氣期中期', qiBonus: 1, douQi: 5 },
+      { level: 4, name: '煉氣期後期', qiBonus: 2, douQi: 6 },
+      { level: 5, name: '煉氣期大圓滿', qiBonus: 3, douQi: 7 },
+      { level: 6, name: '築基期初期', qiBonus: 5, douQi: 9 },
+      { level: 7, name: '築基期中期', qiBonus: 6, douQi: 11 },
+      { level: 8, name: '築基期後期', qiBonus: 7, douQi: 13 },
+      { level: 9, name: '築基期大圓滿', qiBonus: 8, douQi: 15 },
+      { level: 10, name: '結丹期初期', qiBonus: 10, douQi: 18 },
+      { level: 11, name: '結丹期中期', qiBonus: 12, douQi: 20 },
+      { level: 12, name: '結丹期後期', qiBonus: 14, douQi: 22 },
+      { level: 13, name: '結丹期大圓滿', qiBonus: 16, douQi: 24 }
+    ];
+
+    const ABILITIES = [
+      { key: 'str', label: 'STR 武力', short: '武力 (STR)', hint: '影響攻擊命中與武技傷害' },
+      { key: 'dex', label: 'DEX 身法', short: '身法 (DEX)', hint: '影響敏捷、先攻與護體防禦 AC' },
+      { key: 'con', label: 'CON 根骨', short: '根骨 (CON)', hint: '代表身體強健，直接影響氣血上限' },
+      { key: 'int', label: 'INT 智力', short: '智力 (INT)', hint: '影響學習速度與煉丹把握' },
+      { key: 'wis', label: 'WIS 神識', short: '神識 (WIS)', hint: '影響心智抵抗、覺察與道法神識' },
+      { key: 'cha', label: 'CHA 口才', short: '口才 (CHA)', hint: '影響社交交涉與馴化靈獸' }
+    ];
+
+    const SKILLS = [
+      { key: 'athletics', label: '運動 (武力)', ab: 'str' },
+      { key: 'acrobatics', label: '體操 (身法)', ab: 'dex' },
+      { key: 'sleight', label: '巧手 (身法)', ab: 'dex' },
+      { key: 'stealth', label: '隱匿 (身法)', ab: 'dex' },
+      { key: 'arcana', label: '道法奧秘 (智力)', ab: 'int' },
+      { key: 'history', label: '仙史典故 (智力)', ab: 'int' },
+      { key: 'investigation', label: '調查推理 (智力)', ab: 'int' },
+      { key: 'nature', label: '靈草自然 (智力)', ab: 'int' },
+      { key: 'religion', label: '宗門宗教 (智力)', ab: 'int' },
+      { key: 'alchemy', label: '煉丹 (智力・創角不可選)', ab: 'int', note: '新技能：煉製丹藥與辨識丹藥知識檢定（創角時不可選）' },
+      { key: 'forging', label: '煉器 (武力・暫未開放)', ab: 'str', note: '新技能：暫未開放（創角時不可選）' },
+      { key: 'animal', label: '馴獸靈寵 (神識)', ab: 'wis' },
+      { key: 'insight', label: '洞悉人心 (神識)', ab: 'wis' },
+      { key: 'medicine', label: '醫術療傷 (神識)', ab: 'wis' },
+      { key: 'perception', label: '神識覺察 (神識)', ab: 'wis' },
+      { key: 'survival', label: '荒野求生 (神識)', ab: 'wis' },
+      { key: 'deception', label: '欺瞞偽裝 (口才)', ab: 'cha' },
+      { key: 'intimidation', label: '威嚇震懾 (口才)', ab: 'cha' },
+      { key: 'performance', label: '音律表演 (口才)', ab: 'cha' },
+      { key: 'persuasion', label: '遊說交涉 (口才)', ab: 'cha' }
+    ];
+
+    // --- Global Application State ---
+    // 【GitHub Pages / Canvas 分享 / 協作平台專用雲端設定區】
+    const CLOUD_APP_ID = 'xianxia-dustlist-app';
+    const CUSTOM_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCniUuzhAPMT176CnA5bz2Zku3yn9h_nBE",
+      authDomain: "dustlist-d6151.firebaseapp.com",
+      databaseURL: "https://dustlist-d6151-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "dustlist-d6151",
+      storageBucket: "dustlist-d6151.firebasestorage.app",
+      messagingSenderId: "383280599267",
+      appId: "1:383280599267:web:507cfc8c0885ee95b075d6",
+      measurementId: "G-PJFFZ850N7"
+    };
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudEnabled = false;
+    let unsubRoster = null;
+    let unsubClasses = null;
+    let unsubArts = null;
+
+    let currentPlayerName = localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '';
+    let roster = [];
+    let activeCharacterId = null;
+    let isSheetEditing = false;
+    let rosterFilterMode = 'mine';
+    let currentSheetSubTab = 'combat';
+
+    let cultivationClasses = [];
+    let cultivationArts = [];
+    let activeClassId = 'class_jiaolong';
+    let currentArtFilter = 'ALL';
+
+    function isGMUser() {
+      return (currentPlayerName || '').trim().toLowerCase() === GM_PLAYER_NAME;
+    }
+
+    // --- Default Cultivation Classes & Arts (蛟龍拳法完整預設資料庫) ---
+    function getDefaultCultivationData() {
+      const classes = [
+        {
+          id: 'class_jiaolong',
+          name: '蛟龍拳法',
+          resourceName: '鬪氣',
+          subtitle: '肉身成聖・水行霸道拳修職業',
+          description: '以STR（武力）與DEX（身法）催動體內「鬪氣」與天地之「炁」的近戰剛猛功法。肉身強橫，兼具水行抗性與連綿不絕的衝拳爆發力。'
+        }
+      ];
+
+      const arts = [
+        {
+          id: 'jl_01', classId: 'class_jiaolong', name: '蛟拳', category: '煉氣期初期', unlockLevel: 2,
+          realm: '基礎拳法', cost: '1個主動作 / 無消耗', tier: '距離: 5ft',
+          desc: '拳法攻擊 To-hit: 1d20 + STR + 炁調整值。\n傷害：1d6 + STR + 炁調整值。'
+        },
+        {
+          id: 'jl_02', classId: 'class_jiaolong', name: '蛟龍身法', category: '煉氣期初期', unlockLevel: 2,
+          realm: '被動身法', cost: '常駐被動', tier: '護體防禦',
+          desc: '你的 AC 額外加上你的 STR 和 DEX。'
+        },
+        {
+          id: 'jl_03', classId: 'class_jiaolong', name: '疾風連擊 Flurry of Blows', category: '煉氣期初期', unlockLevel: 2,
+          realm: '鬪氣招式', cost: '1個附贈動作 / 1點鬪氣', tier: '緊接攻擊動作後',
+          desc: '緊接在你於你的回合採取攻擊動作之後，你可以消耗 1 點鬪氣以使用一個附贈動作進行二次徒手打擊。'
+        },
+        {
+          id: 'jl_04', classId: 'class_jiaolong', name: '堅強防禦 Patient Defense', category: '煉氣期初期', unlockLevel: 2,
+          realm: '鬪氣招式', cost: '1個附贈動作 / 1點鬪氣', tier: '自身',
+          desc: '你可以在你的回合消耗 1 點鬪氣以使用一個附贈動作採取閃避動作。'
+        },
+        {
+          id: 'jl_05', classId: 'class_jiaolong', name: '飛簷走壁 Step of the Wind', category: '煉氣期初期', unlockLevel: 2,
+          realm: '鬪氣招式', cost: '1個附贈動作 / 1點鬪氣', tier: '自身移動',
+          desc: '你可以在你的回合消耗 1 點鬪氣以使用一個附贈動作採取撤離或疾走動作，且你的跳躍距離在該回合變為二倍。'
+        },
+        {
+          id: 'jl_06', classId: 'class_jiaolong', name: '蛟龍衝拳', category: '煉氣期中期', unlockLevel: 3,
+          realm: '進階拳法', cost: '招式啟動', tier: '配合蛟拳',
+          desc: '蛟龍拳法的一種招式，啟動時每次蛟拳都會造成額外等同 WIS 加值的傷害。'
+        },
+        {
+          id: 'jl_07', classId: 'class_jiaolong', name: '蛟龍吞浪', category: '煉氣期中期', unlockLevel: 3,
+          realm: '武技', cost: '1個反應動作 / 1點鬪氣', tier: '持續時間：立刻｜施法條件：手勢',
+          desc: '當你即將受到傷害時可使用，你得到 1d5 + STR + 炁調整值的額外生命值。\n並可以在下回合用「蛟龍衝拳」進行一次攻擊。'
+        },
+        {
+          id: 'jl_08', classId: 'class_jiaolong', name: '蛟龍飛腳', category: '煉氣期中期', unlockLevel: 3,
+          realm: '武技', cost: '1個主動作 / 2點鬪氣', tier: '持續時間：立刻｜施法條件：手勢、聲音',
+          desc: '包裹着蛟龍之意的飛腳一腳踢向目標。\n造成 2d8 + STR + 炁調整值的傷害。敵人若低於一半血量，額外再加 1d10 的傷害。'
+        },
+        {
+          id: 'jl_09', classId: 'class_jiaolong', name: '抱元守一', category: '煉氣期中期', unlockLevel: 3,
+          realm: '武技', cost: '1個主動作 / 2點鬪氣', tier: '持續時間：立刻｜施法條件：手勢、聲音',
+          desc: '回復自己 1d8 + CON + 炁調整值的生命值。'
+        },
+        {
+          id: 'jl_10', classId: 'class_jiaolong', name: '衝拳強化', category: '煉氣期後期', unlockLevel: 4,
+          realm: '境界特性', cost: '1個附加動作 / 1點鬪氣', tier: '蛟龍衝拳命中後',
+          desc: '當你的「蛟龍衝拳」命中後，你可以消耗一個附加動作和 1 點鬪氣，對目標再次使用「蛟龍衝拳」。'
+        },
+        {
+          id: 'jl_11', classId: 'class_jiaolong', name: '額外攻擊', category: '煉氣期大圓滿', unlockLevel: 5,
+          realm: '境界特性', cost: '常駐被動', tier: '攻擊動作',
+          desc: '你的蛟拳現在可以額外攻擊一次。'
+        },
+        {
+          id: 'jl_12', classId: 'class_jiaolong', name: '氣貫長虹', category: '築基期前期', unlockLevel: 6,
+          realm: '武技', cost: '1個附加動作 / 3點鬪氣', tier: '持續時間：立刻｜施法條件：手勢、聲音',
+          desc: '你本回合的蛟拳強化為「蛟龍衝拳」，並且攻擊距離改為 10ft，在你下回合開始前，你所受到的所有攻擊減 1d6 + CON。'
+        },
+        {
+          id: 'jl_13', classId: 'class_jiaolong', name: '蛟龍之軀', category: '築基期前期', unlockLevel: 6,
+          realm: '被動體質', cost: '常駐被動', tier: '屬性抗性',
+          desc: '你具有水屬性傷害抗性。'
+        }
+      ];
+
+      return { classes, arts };
+    }
+
+    // --- Helper Calculations ---
+    function getMod(score) {
+      return Math.floor((Number(score || 10) - 10) / 2);
+    }
+
+    function formatMod(mod) {
+      return mod >= 0 ? `+${mod}` : `${mod}`;
+    }
+
+    function getRealmInfo(level) {
+      const lv = Math.max(1, Math.min(20, Number(level) || 1));
+      const found = REALM_TABLE.find(r => r.level === lv);
+      if (found) return found;
+      if (lv > 13) {
+        return { level: lv, name: '金丹之上・大能', qiBonus: 16 + (lv - 13) * 2, douQi: 24 + (lv - 13) * 2 };
+      }
+      return REALM_TABLE[0];
+    }
+
+    function getProficiencyBonus(level) {
+      const lv = Math.max(1, Number(level) || 1);
+      return Math.ceil(lv / 4) + 1;
+    }
+
+    function createBlankCharacterObject(name, level, className, alignment, bg, ownerName) {
+      const lv = Math.max(1, Number(level) || 1);
+      const realm = getRealmInfo(lv);
+      const qiVal = realm.qiBonus !== null ? realm.qiBonus : 0;
+      const isJiaoLong = (className || '').includes('蛟龍');
+      const hpMax = lv * 6 + qiVal;
+      const ac = isJiaoLong ? (10 + qiVal) : (10 + qiVal);
+      const attacks = (isJiaoLong && lv >= 2)
+        ? [{ name: '蛟拳', bonus: formatMod(qiVal), damage: `1d6${qiVal ? formatMod(qiVal) : ''}`, type: '近戰拳法 (5ft)' }]
+        : [{ name: '基礎拳腳 / 凡鐵兵刃', bonus: '+0', damage: '1d6', type: '物理' }];
+
+      return {
+        id: 'char_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        ownerPlayer: ownerName || currentPlayerName || '無名玩家',
+        name: name || '無名散修',
+        class: className || '',
+        level: lv,
+        race: '人類 (Human)',
+        background: bg || '17歲・山村出身',
+        alignment: alignment || '中立善良',
+        xp: '0 / 300',
+        avatar: 'https://placehold.co/160x160/121519/e6be5a?text=' + encodeURIComponent((name || '道').charAt(0)),
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        saveProfs: {},
+        skillProfs: {},
+        ac: ac,
+        speed: '30 尺',
+        hpCurrent: hpMax,
+        hpMax: hpMax,
+        tempHp: 0,
+        qiCurrent: isJiaoLong ? realm.douQi : 0,
+        qiMax: isJiaoLong ? realm.douQi : 0,
+        hitDice: `${lv}d8`,
+        attacks: attacks,
+        spells: '',
+        stoneHigh: 0,
+        stoneMid: 5,
+        stoneLow: 120,
+        silver: 50,
+        equipment: '行囊布袋、乾糧三日份、火折子、粗布道袍',
+        features: '【人類變體天賦】自選兩項屬性分別 +2 與 +1。',
+        backstory: ''
+      };
+    }
+
+    function getActiveCharacter() {
+      return roster.find(c => c.id === activeCharacterId) || null;
+    }
+
+    // --- Persistence (Cloud + Local Fallback) ---
+    function saveLocalBackup() {
+      try {
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify({
+          roster,
+          cultivationClasses,
+          cultivationArts
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(LOCAL_FALLBACK_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.roster)) roster = parsed.roster;
+          if (Array.isArray(parsed.cultivationClasses) && parsed.cultivationClasses.length > 0) {
+            cultivationClasses = parsed.cultivationClasses;
+          }
+          if (Array.isArray(parsed.cultivationArts) && parsed.cultivationArts.length > 0) {
+            cultivationArts = parsed.cultivationArts;
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function persistCharacter(charObj) {
+      if (!charObj || !charObj.id) return;
+      const idx = roster.findIndex(c => c.id === charObj.id);
+      if (idx >= 0) roster[idx] = charObj;
+      else roster.push(charObj);
+
+      saveLocalBackup();
+
+      if (isCloudEnabled && db && currentUser) {
+        try {
+          const ref = doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', charObj.id);
+          await setDoc(ref, charObj);
+        } catch (err) {
+          console.warn('Cloud save character failed:', err);
+          showToast('雲端保存失敗：' + (err.message || err));
+        }
+      }
+    }
+
+    async function removeCharacterCloud(charId) {
+      roster = roster.filter(c => c.id !== charId);
+      saveLocalBackup();
+      if (isCloudEnabled && db && currentUser) {
+        try {
+          await deleteDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', charId));
+        } catch (err) {}
+      }
+    }
+
+    async function persistClass(clsObj) {
+      const idx = cultivationClasses.findIndex(c => c.id === clsObj.id);
+      if (idx >= 0) cultivationClasses[idx] = clsObj;
+      else cultivationClasses.push(clsObj);
+      saveLocalBackup();
+
+      if (isCloudEnabled && db && currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_classes', clsObj.id), clsObj);
+        } catch (err) {}
+      }
+    }
+
+    async function persistArt(artObj) {
+      const idx = cultivationArts.findIndex(a => a.id === artObj.id);
+      if (idx >= 0) cultivationArts[idx] = artObj;
+      else cultivationArts.push(artObj);
+      saveLocalBackup();
+
+      if (isCloudEnabled && db && currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts', artObj.id), artObj);
+        } catch (err) {}
+      }
+    }
+
+    async function removeArtCloud(artId) {
+      cultivationArts = cultivationArts.filter(a => a.id !== artId);
+      saveLocalBackup();
+      if (isCloudEnabled && db && currentUser) {
+        try {
+          await deleteDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts', artId));
+        } catch (err) {}
+      }
+    }
+
+    // --- Navigation & Tab Switching ---
+    window.switchMainTab = function(tab) {
+      const rosterPage = document.getElementById('page-roster');
+      const artsPage = document.getElementById('page-arts');
+      const btnRoster = document.getElementById('main-tab-roster');
+      const btnArts = document.getElementById('main-tab-arts');
+
+      if (tab === 'roster') {
+        rosterPage.classList.remove('hidden');
+        artsPage.classList.add('hidden');
+        btnRoster.className = 'px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition flex items-center gap-1.5 shadow';
+        btnArts.className = 'px-4 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition flex items-center gap-1.5';
+        renderRosterLibrary();
+      } else {
+        rosterPage.classList.add('hidden');
+        artsPage.classList.remove('hidden');
+        btnArts.className = 'px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition flex items-center gap-1.5 shadow';
+        btnRoster.className = 'px-4 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition flex items-center gap-1.5';
+        backToClassesList();
+      }
+    };
+
+    window.switchSheetSubTab = function(subTab) {
+      currentSheetSubTab = subTab;
+      const combatPanel = document.getElementById('sheet-panel-combat');
+      const bioPanel = document.getElementById('sheet-panel-bio');
+      const btnCombat = document.getElementById('sheet-subtab-combat');
+      const btnBio = document.getElementById('sheet-subtab-bio');
+
+      if (subTab === 'combat') {
+        combatPanel.classList.remove('hidden');
+        bioPanel.classList.add('hidden');
+        btnCombat.className = 'px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow';
+        btnBio.className = 'px-4 py-1.5 rounded-lg bg-ink-900/80 text-parchment-200 hover:text-gold-300 border border-gold-500/20 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+      } else {
+        combatPanel.classList.add('hidden');
+        bioPanel.classList.remove('hidden');
+        btnBio.className = 'px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow';
+        btnCombat.className = 'px-4 py-1.5 rounded-lg bg-ink-900/80 text-parchment-200 hover:text-gold-300 border border-gold-500/20 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5';
+      }
+    };
+
+    // --- Roster Library & Character Cards ---
+    window.setRosterFilter = function(mode) {
+      rosterFilterMode = mode;
+      const btnMine = document.getElementById('filter-roster-mine');
+      const btnAll = document.getElementById('filter-roster-all');
+      if (mode === 'mine') {
+        btnMine.className = 'px-3 py-1.5 rounded-lg bg-jade-600 text-white font-bold transition';
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition';
+      } else {
+        btnAll.className = 'px-3 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition';
+        btnMine.className = 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition';
+      }
+      renderRosterLibrary();
+    };
+
+    function renderRosterLibrary() {
+      const gmBar = document.getElementById('gm-roster-filter-bar');
+      const isGm = isGMUser();
+
+      if (isGm) {
+        gmBar.classList.remove('hidden');
+        gmBar.classList.add('flex');
+      } else {
+        gmBar.classList.add('hidden');
+        gmBar.classList.remove('flex');
+        rosterFilterMode = 'mine';
+      }
+
+      const myChars = roster.filter(c => (c.ownerPlayer || '').trim().toLowerCase() === (currentPlayerName || '').trim().toLowerCase());
+      document.getElementById('count-mine').textContent = myChars.length;
+      document.getElementById('count-all').textContent = roster.length;
+
+      const listToShow = (isGm && rosterFilterMode === 'all') ? roster : myChars;
+      const emptyEl = document.getElementById('empty-roster-state');
+      const gridEl = document.getElementById('roster-grid-container');
+
+      if (listToShow.length === 0) {
+        emptyEl.classList.remove('hidden');
+        gridEl.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      gridEl.classList.remove('hidden');
+
+      gridEl.innerHTML = listToShow.map(char => {
+        const realm = getRealmInfo(char.level);
+        const qiText = realm.qiBonus !== null ? `+${realm.qiBonus}` : '無';
+        const ownerTag = isGm ? `<span class="px-2 py-0.5 rounded bg-ink-950 border border-gold-500/30 text-gold-300 text-[11px]"><i class="fa-solid fa-user mr-1"></i>${escapeHtml(char.ownerPlayer || '未知')}</span>` : '';
+
+        return `
+          <div onclick="openCharacterSheet('${char.id}')" class="dao-card rounded-2xl p-5 cursor-pointer hover:border-jade-400/70 transition group flex items-center gap-4">
+            <img src="${escapeHtml(char.avatar || '')}" alt="${escapeHtml(char.name)}" class="w-20 h-20 rounded-xl object-cover border border-gold-500/40 shrink-0 bg-ink-950" onerror="this.src='https://placehold.co/160x160/121519/e6be5a?text=道'" />
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xl font-bold text-gold-300 group-hover:text-jade-300 truncate">${escapeHtml(char.name)}</h3>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${ownerTag}
+                  <button onclick="event.stopPropagation(); deleteCharacterFromRoster('${char.id}')" class="w-7 h-7 rounded-lg bg-ink-950/80 hover:bg-cinnabar-600 text-parchment-300/60 hover:text-white text-xs transition" title="刪除此角色">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2 py-0.5 rounded bg-jade-900/60 border border-jade-500/30 text-jade-300 font-bold">Lv.${char.level} ${realm.name}</span>
+                <span class="px-2 py-0.5 rounded bg-ink-950 border border-gold-500/25 text-gold-300">${escapeHtml(char.class || '未定功法')}</span>
+                <span class="text-parchment-300/70">炁加值: ${qiText}</span>
+              </div>
+              <div class="flex items-center gap-4 text-xs text-parchment-200/80 pt-1">
+                <span><i class="fa-solid fa-shield-halved text-gold-400 mr-1"></i>AC: <strong>${char.ac}</strong></span>
+                <span><i class="fa-solid fa-heart-pulse text-red-400 mr-1"></i>HP: <strong>${char.hpCurrent}/${char.hpMax}</strong></span>
+                <span><i class="fa-solid fa-wind text-jade-400 mr-1"></i>資源: <strong>${char.qiCurrent}/${char.qiMax}</strong></span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openCharacterSheet = function(charId) {
+      activeCharacterId = charId;
+      const char = getActiveCharacter();
+      if (!char) return;
+
+      document.getElementById('roster-library-view').classList.add('hidden');
+      document.getElementById('single-sheet-main').classList.remove('hidden');
+
+      isSheetEditing = false;
+      applySheetEditModeUI();
+      populateSheetFields(char);
+      recalculateAll(false);
+    };
+
+    window.backToRosterLibrary = function() {
+      activeCharacterId = null;
+      document.getElementById('single-sheet-main').classList.add('hidden');
+      document.getElementById('roster-library-view').classList.remove('hidden');
+      renderRosterLibrary();
+    };
+
+    window.toggleSheetEditMode = function() {
+      isSheetEditing = !isSheetEditing;
+      applySheetEditModeUI();
+      if (!isSheetEditing) {
+        collectSheetAndSave();
+        showToast('已保存並鎖定角色卡數值');
+      }
+    };
+
+    function applySheetEditModeUI() {
+      const mainEl = document.getElementById('single-sheet-main');
+      const badgeEl = document.getElementById('sheet-mode-badge');
+      const btnEl = document.getElementById('btn-toggle-edit');
+
+      if (isSheetEditing) {
+        mainEl.classList.remove('view-locked');
+        badgeEl.innerHTML = '<i class="fa-solid fa-pen mr-1"></i>編輯模式（修改後自動同步）';
+        badgeEl.className = 'text-xs px-2.5 py-1 rounded-full bg-gold-500/20 border border-gold-400 text-gold-300 font-semibold';
+        btnEl.innerHTML = '<i class="fa-solid fa-check"></i><span>完成編輯</span>';
+        btnEl.className = 'px-4 py-1.5 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow';
+      } else {
+        mainEl.classList.add('view-locked');
+        badgeEl.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>檢視模式（數值鎖定防誤觸）';
+        badgeEl.className = 'text-xs px-2.5 py-1 rounded-full bg-ink-950 border border-jade-500/30 text-jade-300 font-semibold';
+        btnEl.innerHTML = '<i class="fa-solid fa-pen-to-square"></i><span>編輯角色卡</span>';
+        btnEl.className = 'px-4 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow';
+      }
+    }
+
+    function populateSheetFields(char) {
+      document.getElementById('char-avatar').src = char.avatar || 'https://placehold.co/160x160/121519/e6be5a?text=道';
+      document.querySelectorAll('#single-sheet-main [data-field]').forEach(el => {
+        const key = el.getAttribute('data-field');
+        if (char[key] !== undefined) {
+          el.value = char[key];
+        }
+      });
+      renderAbilitiesSavesSkills(char);
+      renderAttacks(char);
+      renderUnlockedArtsOnSheet();
+      updateBars();
+    }
+
+    function renderAbilitiesSavesSkills(char) {
+      if (!char) return;
+      const lv = Math.max(1, Number(char.level) || 1);
+      const prof = getProficiencyBonus(lv);
+      const abilities = char.abilities || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+      const saveProfs = char.saveProfs || {};
+      const skillProfs = char.skillProfs || {};
+
+      // 1. 六維根骨屬性卡片
+      const abContainer = document.getElementById('abilities-container');
+      if (abContainer) {
+        abContainer.innerHTML = ABILITIES.map(ab => {
+          const score = Number(abilities[ab.key]) || 10;
+          const mod = getMod(score);
+          const modStr = formatMod(mod);
+          return `
+            <div class="bg-ink-950/85 border border-gold-500/30 rounded-xl p-2 text-center flex flex-col items-center justify-between" title="${escapeHtml(ab.hint)}">
+              <div class="text-[11px] font-bold text-jade-300 tracking-wide">${escapeHtml(ab.label)}</div>
+              <button onclick="rollCustomDice('1d20${modStr}', '${escapeHtml(ab.short)} 檢定')" class="my-1 px-2.5 py-0.5 rounded-lg bg-jade-900/60 hover:bg-jade-600 text-gold-300 hover:text-white text-lg font-black transition shadow-inner">
+                ${modStr}
+              </button>
+              <input type="number" data-lockable="true" value="${score}" min="1" max="30" onchange="updateAbilityScore('${ab.key}', this.value)" class="w-12 text-center bg-ink-900 border border-gold-500/25 rounded text-xs font-bold text-parchment-100 py-0.5 focus:outline-none focus:border-jade-400" />
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 2. 護道豁免檢定
+      const savesContainer = document.getElementById('saves-container');
+      if (savesContainer) {
+        savesContainer.innerHTML = ABILITIES.map(ab => {
+          const isProf = !!saveProfs[ab.key];
+          const total = getMod(abilities[ab.key] || 10) + (isProf ? prof : 0);
+          const totalStr = formatMod(total);
+          return `
+            <div class="flex items-center justify-between bg-ink-950/75 border border-gold-500/20 rounded-lg px-2 py-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <button onclick="toggleSaveProf('${ab.key}')" class="w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 transition ${isProf ? 'bg-jade-500 border-jade-300' : 'border-parchment-300/40 bg-transparent'}" title="切換豁免熟練">
+                  ${isProf ? '<span class="w-1.5 h-1.5 rounded-full bg-ink-950"></span>' : ''}
+                </button>
+                <span class="truncate text-parchment-200">${escapeHtml(ab.short.split(' ')[0])}</span>
+              </div>
+              <button onclick="rollCustomDice('1d20${totalStr}', '${escapeHtml(ab.short)} 豁免檢定')" class="font-bold text-gold-300 hover:text-jade-300 ml-1 shrink-0">
+                ${totalStr}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 3. 神通與技能檢定
+      const skillsContainer = document.getElementById('skills-container');
+      if (skillsContainer) {
+        skillsContainer.innerHTML = SKILLS.map(sk => {
+          const profLevel = Number(skillProfs[sk.key]) || 0; // 0=無, 1=熟練, 2=專精
+          const baseMod = getMod(abilities[sk.ab] || 10);
+          const total = baseMod + profLevel * prof;
+          const totalStr = formatMod(total);
+          let dotStyle = 'border-parchment-300/40 bg-transparent';
+          let dotInner = '';
+          if (profLevel === 1) {
+            dotStyle = 'bg-jade-500 border-jade-300';
+            dotInner = '<span class="w-1.5 h-1.5 rounded-full bg-ink-950"></span>';
+          } else if (profLevel === 2) {
+            dotStyle = 'bg-gold-400 border-gold-200';
+            dotInner = '<span class="text-[8px] font-black text-ink-950 leading-none">★</span>';
+          }
+
+          return `
+            <div class="flex items-center justify-between bg-ink-950/65 hover:bg-ink-900/90 border border-gold-500/15 rounded-lg px-2 py-1" title="${escapeHtml(sk.note || sk.label)}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <button onclick="cycleSkillProf('${sk.key}')" class="w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 transition ${dotStyle}" title="點擊切換：無 → 熟練 → 專精">
+                  ${dotInner}
+                </button>
+                <span class="truncate ${profLevel > 0 ? 'text-jade-200 font-semibold' : 'text-parchment-200/85'}">${escapeHtml(sk.label)}</span>
+              </div>
+              <button onclick="rollCustomDice('1d20${totalStr}', '${escapeHtml(sk.label)} 檢定')" class="font-bold text-gold-300 hover:text-jade-300 ml-1 shrink-0">
+                ${totalStr}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function collectSheetAndSave() {
+      const char = getActiveCharacter();
+      if (!char) return;
+      document.querySelectorAll('#single-sheet-main [data-field]').forEach(el => {
+        const key = el.getAttribute('data-field');
+        if (el.type === 'number') {
+          char[key] = Number(el.value) || 0;
+        } else {
+          char[key] = el.value;
+        }
+      });
+      persistCharacter(char);
+    }
+
+    // 綁定所有欄位在修改時自動即時存檔，避免重整頁面遺失
+    function bindAutoSaveFields() {
+      document.querySelectorAll('#single-sheet-main [data-field]').forEach(el => {
+        if (el.dataset.autosaveBound) return;
+        el.dataset.autosaveBound = 'true';
+        el.addEventListener('change', () => collectSheetAndSave());
+      });
+    }
+
+    window.updateAbilityScore = function(abKey, val) {
+      const char = getActiveCharacter();
+      if (!char) return;
+      if (!char.abilities) char.abilities = {};
+      char.abilities[abKey] = Number(val) || 10;
+      recalculateAll(true);
+    };
+
+    window.toggleSaveProf = function(abKey) {
+      if (!isSheetEditing) {
+        showToast('請先點擊上方「編輯角色卡」再修改熟練項');
+        return;
+      }
+      const char = getActiveCharacter();
+      if (!char) return;
+      if (!char.saveProfs) char.saveProfs = {};
+      char.saveProfs[abKey] = !char.saveProfs[abKey];
+      renderAbilitiesSavesSkills(char);
+      persistCharacter(char);
+    };
+
+    window.cycleSkillProf = function(skKey) {
+      if (!isSheetEditing) {
+        showToast('請先點擊上方「編輯角色卡」再修改熟練項');
+        return;
+      }
+      const char = getActiveCharacter();
+      if (!char) return;
+      if (!char.skillProfs) char.skillProfs = {};
+      char.skillProfs[skKey] = ((Number(char.skillProfs[skKey]) || 0) + 1) % 3;
+      renderAbilitiesSavesSkills(char);
+      persistCharacter(char);
+    };
+
+    window.recalculateAll = function(shouldSave = true) {
+      const char = getActiveCharacter();
+      if (!char) return;
+
+      const lvInput = document.getElementById('input-level');
+      const lv = Math.max(1, Math.min(20, Number(lvInput.value) || 1));
+      char.level = lv;
+
+      const realm = getRealmInfo(lv);
+      const prof = getProficiencyBonus(lv);
+      const qiBonus = realm.qiBonus !== null ? realm.qiBonus : 0;
+
+      document.getElementById('realm-title').textContent = `(${realm.name})`;
+      document.getElementById('prof-bonus-display').textContent = formatMod(prof);
+      document.getElementById('qi-bonus-display').textContent = realm.qiBonus !== null ? formatMod(realm.qiBonus) : '無';
+
+      const strMod = getMod(char.abilities?.str ?? 10);
+      const dexMod = getMod(char.abilities?.dex ?? 10);
+      const conMod = getMod(char.abilities?.con ?? 10);
+      const wisMod = getMod(char.abilities?.wis ?? 10);
+
+      // 先攻
+      document.getElementById('init-display').textContent = formatMod(dexMod);
+
+      // 法術/神通 DC 與命中
+      document.getElementById('spell-dc').textContent = 8 + prof + wisMod + qiBonus;
+      document.getElementById('spell-atk').textContent = formatMod(prof + wisMod + qiBonus);
+
+      // 自動計算最大氣血: 每等級(CON調整值 + 6) + 炁調整值
+      const autoHpMax = Math.max(1, lv * (6 + conMod) + qiBonus);
+      char.hpMax = autoHpMax;
+      document.getElementById('hp-max').value = autoHpMax;
+      document.getElementById('hp-formula-note').textContent = `公式：${lv}×(6${formatMod(conMod)}) + 炁(${qiBonus}) = ${autoHpMax}`;
+
+      // 自動計算 AC: 基礎 10 + DEX + 炁，若修習《蛟龍拳法》且達 Lv2 解鎖「蛟龍身法」，額外 + STR + DEX
+      const hasJiaoLongBody = ((char.class || '').includes('蛟龍') && lv >= 2) || (char.spells || '').includes('蛟龍身法');
+      let autoAc = 10 + dexMod + qiBonus;
+      let acNote = `10 + 身法(${formatMod(dexMod)}) + 炁(${qiBonus})`;
+
+      if (hasJiaoLongBody) {
+        autoAc += strMod + dexMod;
+        acNote = `10 + 身法(${formatMod(dexMod)}) + 炁(${qiBonus}) + 蛟龍身法[武力${formatMod(strMod)}+身法${formatMod(dexMod)}]`;
+      }
+      char.ac = autoAc;
+      document.getElementById('ac-input').value = autoAc;
+      document.getElementById('ac-formula-note').textContent = acNote;
+
+      // 功法專屬資源（如鬪氣）同步
+      const matchedClass = cultivationClasses.find(c => c.name === (char.class || '').trim());
+      const resLabel = document.getElementById('class-resource-label');
+      if (matchedClass) {
+        resLabel.textContent = matchedClass.resourceName || '功法資源';
+        if (matchedClass.id === 'class_jiaolong') {
+          char.qiMax = realm.douQi;
+          document.getElementById('qi-max').value = realm.douQi;
+        }
+      } else {
+        resLabel.textContent = '功法資源';
+      }
+
+      renderAbilitiesSavesSkills(char);
+      renderUnlockedArtsOnSheet();
+      updateBars();
+
+      if (shouldSave) {
+        persistCharacter(char);
+      }
+    };
+
+    window.updateBars = function() {
+      const hpCurr = Number(document.getElementById('hp-curr').value) || 0;
+      const hpMax = Math.max(1, Number(document.getElementById('hp-max').value) || 1);
+      const hpPct = Math.max(0, Math.min(100, (hpCurr / hpMax) * 100));
+      document.getElementById('hp-bar').style.width = hpPct + '%';
+
+      const qiCurr = Number(document.getElementById('qi-curr').value) || 0;
+      const qiMax = Math.max(1, Number(document.getElementById('qi-max').value) || 1);
+      const qiPct = Math.max(0, Math.min(100, (qiCurr / qiMax) * 100));
+      document.getElementById('qi-bar').style.width = qiPct + '%';
+
+      const char = getActiveCharacter();
+      if (char) {
+        char.hpCurrent = hpCurr;
+        char.qiCurrent = qiCurr;
+        persistCharacter(char);
+      }
+    };
+
+    // --- Attacks & Weapons ---
+    function renderAttacks(char) {
+      const container = document.getElementById('attacks-container');
+      const list = Array.isArray(char.attacks) ? char.attacks : [];
+      if (list.length === 0) {
+        container.innerHTML = '<div class="text-xs text-parchment-300/50 text-center py-2">暫無額外法寶招式</div>';
+        return;
+      }
+
+      container.innerHTML = list.map((atk, idx) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center bg-ink-950/75 border border-gold-500/20 rounded-xl p-2 text-xs">
+          <input type="text" data-lockable="true" value="${escapeHtml(atk.name)}" onchange="updateAttack(${idx}, 'name', this.value)" placeholder="招式/法寶" class="col-span-4 bg-transparent text-gold-300 font-bold focus:outline-none" />
+          <button onclick="rollCustomDice('1d20${atk.bonus.startsWith('+') || atk.bonus.startsWith('-') ? atk.bonus : '+' + atk.bonus}', '${escapeHtml(atk.name)} 命中檢定')" class="col-span-2 py-1 rounded bg-jade-900/60 hover:bg-jade-600 text-jade-300 hover:text-white font-bold transition">
+            ${escapeHtml(atk.bonus)}
+          </button>
+          <button onclick="rollCustomDice('${escapeHtml(atk.damage)}', '${escapeHtml(atk.name)} 傷害')" class="col-span-3 py-1 rounded bg-cinnabar-600/40 hover:bg-cinnabar-600 text-red-200 hover:text-white font-bold transition">
+            ${escapeHtml(atk.damage)}
+          </button>
+          <input type="text" data-lockable="true" value="${escapeHtml(atk.type || '')}" onchange="updateAttack(${idx}, 'type', this.value)" placeholder="屬性/備註" class="col-span-2 bg-transparent text-parchment-300/75 text-[11px] focus:outline-none" />
+          <button onclick="removeAttack(${idx})" class="edit-only col-span-1 text-parchment-300/50 hover:text-red-400 text-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    window.addAttackRow = function() {
+      const char = getActiveCharacter();
+      if (!char) return;
+      if (!Array.isArray(char.attacks)) char.attacks = [];
+      char.attacks.push({ name: '新招式', bonus: '+2', damage: '1d8+2', type: '物理' });
+      renderAttacks(char);
+      persistCharacter(char);
+    };
+
+    window.updateAttack = function(idx, field, val) {
+      const char = getActiveCharacter();
+      if (!char || !char.attacks?.[idx]) return;
+      char.attacks[idx][field] = val;
+      persistCharacter(char);
+    };
+
+    window.removeAttack = function(idx) {
+      const char = getActiveCharacter();
+      if (!char || !char.attacks) return;
+      char.attacks.splice(idx, 1);
+      renderAttacks(char);
+      persistCharacter(char);
+    };
+
+    // --- Unlocked Arts on Character Sheet & One-Click Dice Roll ---
+    window.renderUnlockedArtsOnSheet = function() {
+      const char = getActiveCharacter();
+      const container = document.getElementById('unlocked-arts-list');
+      if (!char || !container) return;
+
+      const className = (document.querySelector('#single-sheet-main [data-field="class"]')?.value || char.class || '').trim();
+      char.class = className;
+      const lv = Number(char.level) || 1;
+
+      const matchedClass = cultivationClasses.find(c => c.name === className);
+      if (!matchedClass) {
+        container.innerHTML = `
+          <div class="bg-ink-950/60 border border-gold-500/20 rounded-xl p-3 text-xs text-parchment-300/70 text-center">
+            尚未選定主修功法（職業），點擊右上角「加入功法 / 招式」即可自動載入該功法境界招式！
+          </div>
+        `;
+        return;
+      }
+
+      const classArts = cultivationArts
+        .filter(a => a.classId === matchedClass.id)
+        .sort((a, b) => (a.unlockLevel || 1) - (b.unlockLevel || 1));
+
+      if (classArts.length === 0) {
+        container.innerHTML = '<div class="text-xs text-parchment-300/60 text-center py-2">此功法尚無登錄招式。</div>';
+        return;
+      }
+
+      container.innerHTML = classArts.map(art => {
+        const unlocked = lv >= (art.unlockLevel || 1);
+        return `
+          <div class="rounded-xl p-2.5 border transition ${unlocked ? 'bg-ink-950/85 border-jade-500/35' : 'bg-ink-950/35 border-parchment-300/10 opacity-55'}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${unlocked ? 'bg-jade-900/80 text-jade-300 border border-jade-500/30' : 'bg-ink-800 text-parchment-300/60'}">
+                  Lv.${art.unlockLevel} ${escapeHtml(art.category)}
+                </span>
+                <span class="font-bold text-sm ${unlocked ? 'text-gold-300' : 'text-parchment-300/70'}">${escapeHtml(art.name)}</span>
+                <span class="text-[11px] text-parchment-300/60">(${escapeHtml(art.realm)})</span>
+              </div>
+              ${unlocked ? `
+                <button onclick="castUnlockedArt('${art.id}')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-jade-600 to-jade-500 hover:from-jade-500 hover:to-jade-400 text-white text-xs font-bold transition shadow flex items-center gap-1">
+                  <i class="fa-solid fa-dice-d20"></i>擲骰
+                </button>
+              ` : `
+                <span class="text-[11px] text-parchment-300/50"><i class="fa-solid fa-lock mr-1"></i>Lv.${art.unlockLevel} 解鎖</span>
+              `}
+            </div>
+            <div class="text-[11px] text-jade-300/80 mt-1">${escapeHtml(art.cost)} ｜ ${escapeHtml(art.tier)}</div>
+            <p class="text-xs text-parchment-200/90 mt-1 whitespace-pre-line leading-relaxed">${escapeHtml(art.desc)}</p>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.castUnlockedArt = function(artId) {
+      const char = getActiveCharacter();
+      const art = cultivationArts.find(a => a.id === artId);
+      if (!char || !art) return;
+
+      const lv = Number(char.level) || 1;
+      const realm = getRealmInfo(lv);
+      const qiBonus = realm.qiBonus !== null ? realm.qiBonus : 0;
+      const strMod = getMod(char.abilities?.str ?? 10);
+      const conMod = getMod(char.abilities?.con ?? 10);
+      const wisMod = getMod(char.abilities?.wis ?? 10);
+
+      if (art.id === 'jl_01' || art.name === '蛟拳') {
+        const hitBonus = strMod + qiBonus;
+        const dmgBonus = strMod + qiBonus;
+        const hitRoll = rollDiceExpression(`1d20${formatMod(hitBonus)}`);
+        const dmgRoll = rollDiceExpression(`1d6${formatMod(dmgBonus)}`);
+        showToast(`【蛟拳】命中檢定：${hitRoll.total} (${hitRoll.detail})｜傷害：${dmgRoll.total} (${dmgRoll.detail})`);
+        return;
+      }
+      if (art.id === 'jl_06' || art.name === '蛟龍衝拳') {
+        const dmgRoll = rollDiceExpression(`1d6${formatMod(strMod + qiBonus + wisMod)}`);
+        showToast(`【蛟龍衝拳】附加神識傷害總計：${dmgRoll.total} (${dmgRoll.detail})`);
+        return;
+      }
+      if (art.id === 'jl_07' || art.name === '蛟龍吞浪') {
+        const shieldRoll = rollDiceExpression(`1d5${formatMod(strMod + qiBonus)}`);
+        showToast(`【蛟龍吞浪】獲得額外臨時生命值：${shieldRoll.total} (${shieldRoll.detail})`);
+        return;
+      }
+      if (art.id === 'jl_08' || art.name === '蛟龍飛腳') {
+        const mainDmg = rollDiceExpression(`2d8${formatMod(strMod + qiBonus)}`);
+        const halfBonus = rollDiceExpression('1d10');
+        showToast(`【蛟龍飛腳】基礎傷害：${mainDmg.total} (${mainDmg.detail})｜若敵低於半血額外 +${halfBonus.total} (共 ${mainDmg.total + halfBonus.total})`);
+        return;
+      }
+      if (art.id === 'jl_09' || art.name === '抱元守一') {
+        const healRoll = rollDiceExpression(`1d8${formatMod(conMod + qiBonus)}`);
+        showToast(`【抱元守一】回復氣血：${healRoll.total} (${healRoll.detail})`);
+        return;
+      }
+      if (art.id === 'jl_12' || art.name === '氣貫長虹') {
+        const reduceRoll = rollDiceExpression(`1d6${formatMod(conMod)}`);
+        showToast(`【氣貫長虹】蛟拳距離擴至 10ft，下回合前受擊減傷：${reduceRoll.total} (${reduceRoll.detail})`);
+        return;
+      }
+
+      // 通用公式偵測 (例如 2d8 + STR + 炁)
+      const diceMatch = (art.desc || '').match(/(\d+d\d+)/i);
+      if (diceMatch) {
+        let bonus = 0;
+        if (/STR/i.test(art.desc)) bonus += strMod;
+        if (/CON/i.test(art.desc)) bonus += conMod;
+        if (/WIS/i.test(art.desc)) bonus += wisMod;
+        if (/炁/.test(art.desc)) bonus += qiBonus;
+        const res = rollDiceExpression(`${diceMatch[1]}${formatMod(bonus)}`);
+        showToast(`【${art.name}】擲骰結果：${res.total} (${res.detail})`);
+      } else {
+        showToast(`施展【${art.name}】：${art.cost}`);
+      }
+    };
+
+    // --- Create Character Modal ---
+    window.openCreateCharacterModal = function() {
+      const selectEl = document.getElementById('new-char-class');
+      selectEl.innerHTML = `<option value="">-- 暫不選定功法 --</option>` +
+        cultivationClasses.map(c => `<option value="${escapeHtml(c.name)}" ${c.id === 'class_jiaolong' ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+      document.getElementById('new-char-name').value = '';
+      document.getElementById('create-character-modal').classList.remove('hidden');
+      document.getElementById('create-character-modal').classList.add('flex');
+    };
+
+    window.closeCreateCharacterModal = function() {
+      document.getElementById('create-character-modal').classList.add('hidden');
+      document.getElementById('create-character-modal').classList.remove('flex');
+    };
+
+    window.confirmCreateCharacter = function() {
+      const name = document.getElementById('new-char-name').value.trim() || '無名散修';
+      const level = Math.max(1, Math.min(20, Number(document.getElementById('new-char-level').value) || 2));
+      const className = document.getElementById('new-char-class').value;
+      const alignment = document.getElementById('new-char-alignment').value.trim() || '中立善良';
+      const bg = document.getElementById('new-char-bg').value.trim() || '17歲・山村少年';
+
+      const newChar = createBlankCharacterObject(name, level, className, alignment, bg, currentPlayerName);
+      persistCharacter(newChar);
+      closeCreateCharacterModal();
+      openCharacterSheet(newChar.id);
+      showToast(`已建立修士【${name}】角色卡！`);
+    };
+
+    window.deleteCharacterFromRoster = function(charId) {
+      removeCharacterCloud(charId);
+      renderRosterLibrary();
+      showToast('已刪除該角色卡');
+    };
+
+    // --- Select Class Modal Inside Sheet ---
+    window.openSelectClassForSheetModal = function() {
+      const listEl = document.getElementById('sheet-class-picker-list');
+      listEl.innerHTML = cultivationClasses.map(cls => {
+        const count = cultivationArts.filter(a => a.classId === cls.id).length;
+        return `
+          <div class="bg-ink-950/90 border border-gold-500/30 rounded-xl p-4 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-lg font-bold text-gold-300">${escapeHtml(cls.name)} <span class="text-xs text-jade-400">(${count} 門境界武技)</span></div>
+              <p class="text-xs text-parchment-200/80 mt-1">${escapeHtml(cls.description || '')}</p>
+            </div>
+            <button onclick="applyClassToActiveSheet('${cls.id}')" class="shrink-0 px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-xs font-bold shadow">
+              修習此功法
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('select-class-sheet-modal').classList.remove('hidden');
+      document.getElementById('select-class-sheet-modal').classList.add('flex');
+    };
+
+    window.closeSelectClassForSheetModal = function() {
+      document.getElementById('select-class-sheet-modal').classList.add('hidden');
+      document.getElementById('select-class-sheet-modal').classList.remove('flex');
+    };
+
+    window.applyClassToActiveSheet = function(classId) {
+      const char = getActiveCharacter();
+      const cls = cultivationClasses.find(c => c.id === classId);
+      if (!char || !cls) return;
+
+      char.class = cls.name;
+      document.querySelector('#single-sheet-main [data-field="class"]').value = cls.name;
+
+      const realm = getRealmInfo(char.level);
+      if (cls.id === 'class_jiaolong') {
+        char.qiMax = realm.douQi;
+        char.qiCurrent = realm.douQi;
+        document.getElementById('qi-max').value = realm.douQi;
+        document.getElementById('qi-curr').value = realm.douQi;
+      }
+
+      recalculateAll(true);
+      closeSelectClassForSheetModal();
+      showToast(`已成功拜入【${cls.name}】並同步資源與境界武技！`);
+    };
+
+    // --- 藏經閣 (Two-Layer Library -> Class Detail) ---
+    function renderClassesLibrary() {
+      const grid = document.getElementById('classes-grid-container');
+      grid.innerHTML = cultivationClasses.map(cls => {
+        const artsCount = cultivationArts.filter(a => a.classId === cls.id).length;
+        return `
+          <div onclick="openClassDetail('${cls.id}')" class="dao-card rounded-2xl p-6 cursor-pointer hover:border-jade-400/70 transition group space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full bg-jade-900/70 border border-jade-500/40 text-jade-300 text-xs font-bold">
+                功法職業典籍・共 ${artsCount} 式
+              </span>
+              <span class="text-xs text-gold-300">專屬資源：${escapeHtml(cls.resourceName || '真元')}</span>
+            </div>
+            <h3 class="font-calligraphy text-3xl text-gold-300 group-hover:text-jade-300 transition">${escapeHtml(cls.name)}</h3>
+            <div class="text-xs text-jade-400 font-semibold">${escapeHtml(cls.subtitle || '修仙職業道途')}</div>
+            <p class="text-sm text-parchment-200/85 leading-relaxed">${escapeHtml(cls.description || '')}</p>
+            <div class="pt-2 text-xs text-gold-400 font-bold flex items-center gap-1">
+              <span>點擊翻閱境界成長表與所有招式</span>
+              <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openClassDetail = function(classId) {
+      activeClassId = classId;
+      currentArtFilter = 'ALL';
+      document.getElementById('arts-library-list-view').classList.add('hidden');
+      document.getElementById('art-class-detail-view').classList.remove('hidden');
+
+      const gmBtns = document.querySelectorAll('.gm-only');
+      gmBtns.forEach(b => {
+        if (isGMUser()) b.classList.remove('hidden');
+        else b.classList.add('hidden');
+      });
+
+      renderClassDetailOverview();
+      renderArtsDetailContent();
+    };
+
+    window.backToClassesList = function() {
+      document.getElementById('art-class-detail-view').classList.add('hidden');
+      document.getElementById('arts-library-list-view').classList.remove('hidden');
+      renderClassesLibrary();
+    };
+
+    function renderClassDetailOverview() {
+      const cls = cultivationClasses.find(c => c.id === activeClassId) || cultivationClasses[0];
+      if (!cls) return;
+
+      const overviewEl = document.getElementById('active-class-overview');
+      const tableHeaders = REALM_TABLE.map(r => `<th class="px-2 py-1.5 border border-gold-500/20 bg-ink-950 text-gold-300 whitespace-nowrap">Lv.${r.level}<br><span class="text-[10px] text-jade-300 font-normal">${r.name}</span></th>`).join('');
+      const qiRow = REALM_TABLE.map(r => `<td class="px-2 py-1 border border-gold-500/20 text-center font-bold text-parchment-100">${r.qiBonus !== null ? '+' + r.qiBonus : '-'}</td>`).join('');
+      const douQiRow = REALM_TABLE.map(r => `<td class="px-2 py-1 border border-gold-500/20 text-center font-bold text-jade-300">${r.douQi || '-'}</td>`).join('');
+
+      overviewEl.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="text-xs text-jade-400 font-bold tracking-widest">功法（職業）寶典</div>
+            <h2 class="font-calligraphy text-3xl sm:text-4xl text-gold-400 mt-0.5">${escapeHtml(cls.name)}</h2>
+            <p class="text-sm text-parchment-200/90 mt-2 max-w-3xl leading-relaxed">${escapeHtml(cls.description || '')}</p>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-ink-950 border border-jade-500/30 text-xs text-jade-300">
+            專屬職業資源：<strong class="text-gold-300 text-sm">${escapeHtml(cls.resourceName || '鬪氣')}</strong>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pt-2">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr>
+                <th class="px-2.5 py-1.5 border border-gold-500/20 bg-ink-950 text-left text-gold-400 whitespace-nowrap">境界等級</th>
+                ${tableHeaders}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="px-2.5 py-1 border border-gold-500/20 bg-ink-950/60 font-bold text-gold-300 whitespace-nowrap">炁加值</td>
+                ${qiRow}
+              </tr>
+              <tr>
+                <td class="px-2.5 py-1 border border-gold-500/20 bg-ink-950/60 font-bold text-jade-300 whitespace-nowrap">${escapeHtml(cls.resourceName || '鬪氣')}</td>
+                ${douQiRow}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.setArtCategoryFilter = function(cat) {
+      currentArtFilter = cat;
+      renderArtsDetailContent();
+    };
+
+    window.renderArtsDetailContent = function() {
+      const clsArts = cultivationArts.filter(a => a.classId === activeClassId);
+      const categories = ['ALL', ...new Set(clsArts.map(a => a.category))];
+
+      const filterContainer = document.getElementById('art-category-filters');
+      filterContainer.innerHTML = categories.map(cat => {
+        const active = currentArtFilter === cat;
+        const label = cat === 'ALL' ? '全部境界' : cat;
+        return `
+          <button onclick="setArtCategoryFilter('${escapeHtml(cat)}')" class="px-3 py-1 rounded-lg font-semibold transition ${active ? 'bg-jade-600 text-white shadow' : 'bg-ink-950 text-parchment-200 hover:text-gold-300 border border-gold-500/20'}">
+            ${escapeHtml(label)}
+          </button>
+        `;
+      }).join('');
+
+      const keyword = (document.getElementById('art-search-input')?.value || '').trim().toLowerCase();
+      const filtered = clsArts.filter(art => {
+        const matchCat = currentArtFilter === 'ALL' || art.category === currentArtFilter;
+        const matchKw = !keyword || (art.name + art.desc + art.realm).toLowerCase().includes(keyword);
+        return matchCat && matchKw;
+      });
+
+      // 按境界分組顯示
+      const grouped = {};
+      filtered.forEach(art => {
+        const key = `${art.category} (Lv${art.unlockLevel})`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(art);
+      });
+
+      const gridContainer = document.getElementById('arts-grid-container');
+      const groupKeys = Object.keys(grouped);
+      if (groupKeys.length === 0) {
+        gridContainer.innerHTML = '<div class="dao-card rounded-2xl p-8 text-center text-sm text-parchment-300/70">找不到符合條件的招式。</div>';
+        return;
+      }
+
+      const isGm = isGMUser();
+      gridContainer.innerHTML = groupKeys.map(gTitle => `
+        <div class="space-y-3">
+          <h3 class="font-calligraphy text-2xl text-gold-400 border-b border-gold-500/25 pb-1.5">
+            <i class="fa-solid fa-fire text-jade-400 mr-2 text-base"></i>${escapeHtml(gTitle)}
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${grouped[gTitle].map(art => `
+              <div class="dao-card rounded-xl p-4 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <span class="text-lg font-bold text-gold-300">${escapeHtml(art.name)}</span>
+                    <span class="ml-2 px-2 py-0.5 rounded bg-jade-900/70 border border-jade-500/30 text-jade-300 text-[11px]">${escapeHtml(art.realm)}</span>
+                  </div>
+                  ${isGm ? `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button onclick="openEditArtModal('${art.id}')" class="w-7 h-7 rounded bg-ink-950 hover:bg-gold-500 text-gold-300 hover:text-ink-950 text-xs transition" title="編輯數值">
+                        <i class="fa-solid fa-pen"></i>
+                      </button>
+                      <button onclick="deleteArtItem('${art.id}')" class="w-7 h-7 rounded bg-ink-950 hover:bg-cinnabar-600 text-parchment-300/70 hover:text-white text-xs transition" title="刪除招式">
+                        <i class="fa-solid fa-trash"></i>
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+                <div class="text-xs text-jade-300/90 font-semibold">${escapeHtml(art.cost)} ｜ ${escapeHtml(art.tier)}</div>
+                <p class="text-xs sm:text-sm text-parchment-100/90 whitespace-pre-line leading-relaxed pt-1 border-t border-gold-500/15">${escapeHtml(art.desc)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    };
+
+    window.applyCurrentClassToCharacter = function() {
+      const char = getActiveCharacter();
+      if (!char) {
+        showToast('請先到「角色庫」點開一張角色卡，再設為主修功法！');
+        return;
+      }
+      applyClassToActiveSheet(activeClassId);
+      switchMainTab('roster');
+    };
+
+    // --- Add / Edit Art Modal & Create New Class Modal ---
+    window.openAddArtModal = function() {
+      document.getElementById('art-modal-title').innerHTML = '<i class="fa-solid fa-scroll text-jade-400 mr-2"></i>新增功法招式 / 境界能力';
+      document.getElementById('art-form-id').value = '';
+      document.getElementById('art-form-name').value = '';
+      document.getElementById('art-form-realm').value = '武技';
+      document.getElementById('art-form-level').value = '2';
+      document.getElementById('art-form-cost').value = '1個主動作 / 1點鬪氣';
+      document.getElementById('art-form-tier').value = '距離: 5ft';
+      document.getElementById('art-form-desc').value = '';
+
+      const clsSelect = document.getElementById('art-form-class');
+      clsSelect.innerHTML = cultivationClasses.map(c => `<option value="${c.id}" ${c.id === activeClassId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+
+      document.getElementById('add-art-modal').classList.remove('hidden');
+      document.getElementById('add-art-modal').classList.add('flex');
+    };
+
+    window.openEditArtModal = function(artId) {
+      const art = cultivationArts.find(a => a.id === artId);
+      if (!art) return;
+      document.getElementById('art-modal-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-gold-400 mr-2"></i>修改功法招式數值';
+      document.getElementById('art-form-id').value = art.id;
+      document.getElementById('art-form-name').value = art.name;
+      document.getElementById('art-form-realm').value = art.realm;
+      document.getElementById('art-form-cat').value = art.category;
+      document.getElementById('art-form-level').value = art.unlockLevel || 2;
+      document.getElementById('art-form-cost').value = art.cost;
+      document.getElementById('art-form-tier').value = art.tier;
+      document.getElementById('art-form-desc').value = art.desc;
+
+      const clsSelect = document.getElementById('art-form-class');
+      clsSelect.innerHTML = cultivationClasses.map(c => `<option value="${c.id}" ${c.id === art.classId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+
+      document.getElementById('add-art-modal').classList.remove('hidden');
+      document.getElementById('add-art-modal').classList.add('flex');
+    };
+
+    window.closeAddArtModal = function() {
+      document.getElementById('add-art-modal').classList.add('hidden');
+      document.getElementById('add-art-modal').classList.remove('flex');
+    };
+
+    window.saveCustomArt = function() {
+      const existingId = document.getElementById('art-form-id').value;
+      const name = document.getElementById('art-form-name').value.trim();
+      if (!name) {
+        showToast('請輸入招式名稱');
+        return;
+      }
+      const artObj = {
+        id: existingId || ('art_' + Date.now()),
+        classId: document.getElementById('art-form-class').value || activeClassId,
+        name: name,
+        realm: document.getElementById('art-form-realm').value.trim() || '武技',
+        category: document.getElementById('art-form-cat').value,
+        unlockLevel: Number(document.getElementById('art-form-level').value) || 2,
+        cost: document.getElementById('art-form-cost').value.trim() || '無消耗',
+        tier: document.getElementById('art-form-tier').value.trim() || '自身',
+        desc: document.getElementById('art-form-desc').value.trim()
+      };
+      persistArt(artObj);
+      closeAddArtModal();
+      renderArtsDetailContent();
+      showToast(`已保存【${name}】`);
+    };
+
+    window.deleteArtItem = function(artId) {
+      removeArtCloud(artId);
+      renderArtsDetailContent();
+      showToast('已刪除該招式');
+    };
+
+    window.openNewClassModal = function() {
+      document.getElementById('new-class-name').value = '';
+      document.getElementById('new-class-desc').value = '';
+      document.getElementById('new-class-modal').classList.remove('hidden');
+      document.getElementById('new-class-modal').classList.add('flex');
+    };
+
+    window.closeNewClassModal = function() {
+      document.getElementById('new-class-modal').classList.add('hidden');
+      document.getElementById('new-class-modal').classList.remove('flex');
+    };
+
+    window.createNewCultivationClass = function() {
+      const name = document.getElementById('new-class-name').value.trim();
+      if (!name) {
+        showToast('請輸入功法名稱');
+        return;
+      }
+      const newCls = {
+        id: 'class_' + Date.now(),
+        name: name,
+        resourceName: '鬪氣 / 真元',
+        subtitle: '自創修仙功法職業',
+        description: document.getElementById('new-class-desc').value.trim() || '新開創之修仙法門。'
+      };
+      persistClass(newCls);
+      closeNewClassModal();
+      renderClassesLibrary();
+      showToast(`已開創功法【${name}】！`);
+    };
+
+    // --- Import / Export & Avatar ---
+    window.openImportModal = function() {
+      document.getElementById('import-modal').classList.remove('hidden');
+      document.getElementById('import-modal').classList.add('flex');
+    };
+    window.closeImportModal = function() {
+      document.getElementById('import-modal').classList.add('hidden');
+      document.getElementById('import-modal').classList.remove('flex');
+    };
+
+    window.parseSheetData = function() {
+      const char = getActiveCharacter();
+      const raw = document.getElementById('import-raw-text').value;
+      if (!char || !raw.trim()) return;
+
+      const nameMatch = raw.match(/(?:道號|姓名|名字)[：:\s]+([^\n\r,，]+)/);
+      if (nameMatch) char.name = nameMatch[1].trim();
+      const lvMatch = raw.match(/(?:等級|Lv)[：:\s]*(\d+)/i);
+      if (lvMatch) char.level = Number(lvMatch[1]);
+
+      const abMap = { str: /武力|STR/i, dex: /身法|DEX/i, con: /根骨|CON/i, int: /智力|INT/i, wis: /神識|WIS/i, cha: /口才|CHA/i };
+      Object.entries(abMap).forEach(([k, regex]) => {
+        const m = raw.match(new RegExp(regex.source + '[：:\\s]*(\\d+)', 'i'));
+        if (m) char.abilities[k] = Number(m[1]);
+      });
+
+      char.backstory = (char.backstory ? char.backstory + '\n\n' : '') + raw;
+      populateSheetFields(char);
+      recalculateAll(true);
+      closeImportModal();
+      showToast('已解析文字並填入角色卡！');
+    };
+
+    window.exportJSON = function() {
+      const char = getActiveCharacter();
+      if (!char) return;
+      const blob = new Blob([JSON.stringify(char, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${char.name || '修士角色卡'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    window.importJSONFile = function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          imported.id = 'char_' + Date.now();
+          imported.ownerPlayer = currentPlayerName;
+          persistCharacter(imported);
+          renderRosterLibrary();
+          showToast(`已成功匯入角色【${imported.name || '修士'}】！`);
+        } catch (err) {
+          showToast('JSON 檔案格式錯誤');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    window.promptAvatarUrl = function() {
+      const char = getActiveCharacter();
+      document.getElementById('avatar-url-input').value = char?.avatar || '';
+      document.getElementById('avatar-modal').classList.remove('hidden');
+      document.getElementById('avatar-modal').classList.add('flex');
+    };
+    window.closeAvatarModal = function() {
+      document.getElementById('avatar-modal').classList.add('hidden');
+      document.getElementById('avatar-modal').classList.remove('flex');
+    };
+    window.saveAvatarUrl = function() {
+      const char = getActiveCharacter();
+      const url = document.getElementById('avatar-url-input').value.trim();
+      if (char && url) {
+        char.avatar = url;
+        document.getElementById('char-avatar').src = url;
+        persistCharacter(char);
+      }
+      closeAvatarModal();
+    };
+
+    // --- Dice Roller & Toast ---
+    function rollDiceExpression(expr) {
+      const clean = (expr || '1d20').replace(/\s+/g, '');
+      const match = clean.match(/^(\d*)d(\d+)([+-]\d+)?$/i);
+      if (!match) return { total: 0, detail: clean };
+      const count = Math.max(1, Number(match[1]) || 1);
+      const sides = Math.max(2, Number(match[2]) || 20);
+      const mod = Number(match[3]) || 0;
+      const rolls = [];
+      let sum = 0;
+      for (let i = 0; i < count; i++) {
+        const r = Math.floor(Math.random() * sides) + 1;
+        rolls.push(r);
+        sum += r;
+      }
+      const total = sum + mod;
+      const detail = `[${rolls.join('+')}]${mod !== 0 ? formatMod(mod) : ''}`;
+      return { total, detail };
+    }
+
+    window.rollCustomDice = function(expr, label) {
+      const res = rollDiceExpression(expr);
+      showToast(`${label}：<strong>${res.total}</strong> <span class="text-xs text-jade-300">(${res.detail})</span>`);
+    };
+
+    window.rollInitiative = function() {
+      const char = getActiveCharacter();
+      const dexMod = getMod(char?.abilities?.dex ?? 10);
+      rollCustomDice(`1d20${formatMod(dexMod)}`, '神識先攻檢定');
+    };
+
+    function showToast(htmlMsg) {
+      const container = document.getElementById('dice-toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-anim bg-ink-900/95 border border-gold-400/70 text-parchment-100 px-4 py-3 rounded-xl shadow-2xl text-sm max-w-sm pointer-events-auto';
+      toast.innerHTML = `<div class="flex items-center gap-2"><i class="fa-solid fa-dice-d20 text-gold-400"></i><div>${htmlMsg}</div></div>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // --- Player Login & Identity ---
+    window.openPlayerLoginModal = function() {
+      document.getElementById('player-name-input').value = currentPlayerName;
+      if (currentPlayerName) {
+        document.getElementById('btn-cancel-player-login').classList.remove('hidden');
+      }
+      document.getElementById('player-login-modal').classList.remove('hidden');
+      document.getElementById('player-login-modal').classList.add('flex');
+    };
+
+    window.closePlayerLoginModal = function() {
+      document.getElementById('player-login-modal').classList.add('hidden');
+      document.getElementById('player-login-modal').classList.remove('flex');
+    };
+
+    window.confirmPlayerLogin = function() {
+      const name = document.getElementById('player-name-input').value.trim();
+      if (!name) {
+        showToast('請先輸入玩家名字！');
+        return;
+      }
+      currentPlayerName = name;
+      localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name);
+      updatePlayerHeaderUI();
+      closePlayerLoginModal();
+      backToRosterLibrary();
+      showToast(`歡迎修士玩家【${name}】踏入太虛仙途！`);
+    };
+
+    function updatePlayerHeaderUI() {
+      document.getElementById('current-player-label').textContent = currentPlayerName || '未登錄';
+      const gmBadge = document.getElementById('gm-badge');
+      if (isGMUser()) {
+        gmBadge.classList.remove('hidden');
+      } else {
+        gmBadge.classList.add('hidden');
+      }
+    }
+
+    // --- App Boot & Firebase Cloud Sync ---
+    async function bootApp() {
+      const defaults = getDefaultCultivationData();
+      cultivationClasses = defaults.classes;
+      cultivationArts = defaults.arts;
+      loadLocalBackup();
+
+      updatePlayerHeaderUI();
+      if (currentPlayerName) {
+        closePlayerLoginModal();
+      }
+      renderRosterLibrary();
+      renderClassesLibrary();
+
+      // Firebase Cloud Sync Init
+      try {
+        let fbConfig = CUSTOM_FIREBASE_CONFIG;
+        if (!fbConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
+          fbConfig = JSON.parse(__firebase_config);
+        }
+
+        if (fbConfig) {
+          const app = initializeApp(fbConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          // 若使用自訂 Firebase 專案，直接進行匿名登入（避免帶入預覽沙盒的舊專案 Token）
+          if (CUSTOM_FIREBASE_CONFIG) {
+            await signInAnonymously(auth);
+          } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          currentUser = auth.currentUser;
+          isCloudEnabled = true;
+
+          const dot = document.getElementById('cloud-status-dot');
+          const statusBtn = document.getElementById('player-status-btn');
+          if (dot) {
+            dot.classList.remove('bg-amber-400');
+            dot.classList.add('bg-emerald-400');
+          }
+          // 監聽雲端角色庫（若雲端為空且本地已有資料，自動將本地角色補同步至雲端，避免覆蓋遺失）
+          unsubRoster = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters'), (snap) => {
+            const cloudList = [];
+            snap.forEach(d => cloudList.push(d.data()));
+            if (cloudList.length > 0) {
+              roster = cloudList;
+              saveLocalBackup();
+              if (!activeCharacterId) renderRosterLibrary();
+            } else if (roster.length > 0) {
+              roster.forEach(c => persistCharacter(c));
+            }
+          }, (error) => {
+            console.warn('Firestore characters listener error:', error);
+            if (dot) {
+              dot.classList.remove('bg-emerald-400');
+              dot.classList.add('bg-amber-400');
+            }
+            if (statusBtn) statusBtn.title = 'Firestore 權限未開放：' + error.message;
+          });
+
+          // 監聽雲端功法職業（若雲端尚無資料，自動將預設《蛟龍拳法》寫入雲端）
+          unsubClasses = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_classes'), (snap) => {
+            const cloudCls = [];
+            snap.forEach(d => cloudCls.push(d.data()));
+            if (cloudCls.length > 0) {
+              cultivationClasses = cloudCls;
+              saveLocalBackup();
+              renderClassesLibrary();
+            } else {
+              defaults.classes.forEach(c => persistClass(c));
+            }
+          });
+
+          // 監聽雲端功法招式（若雲端尚無資料，自動將預設招式寫入雲端）
+          unsubArts = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts'), (snap) => {
+            const cloudArts = [];
+            snap.forEach(d => cloudArts.push(d.data()));
+            if (cloudArts.length > 0) {
+              cultivationArts = cloudArts;
+              saveLocalBackup();
+              if (!document.getElementById('art-class-detail-view').classList.contains('hidden')) {
+                renderArtsDetailContent();
+              }
+              if (activeCharacterId) renderUnlockedArtsOnSheet();
+            } else {
+              defaults.arts.forEach(a => persistArt(a));
+            }
+          });
+        }
+      } catch (err) {
+        console.warn('Running in local offline mode:', err);
+        const statusBtn = document.getElementById('player-status-btn');
+        const errMsg = err?.message || String(err);
+        if (statusBtn) {
+          statusBtn.title = '雲端連線失敗：' + errMsg;
+        }
+        showToast('雲端連線提示：' + errMsg);
+      }
+    }
+
+    bindAutoSaveFields();
+    bootApp();
+  </script>
+</body>
+</html>

@@ -2532,13 +2532,13 @@
           db = getFirestore(app);
 
           // 若使用自訂 Firebase 專案，直接進行匿名登入（避免帶入預覽沙盒的舊專案 Token）
-          if (CUSTOM_FIREBASE_CONFIG) {
-            await signInAnonymously(auth);
-          } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
+          const signInPromise = (CUSTOM_FIREBASE_CONFIG || typeof __initial_auth_token === 'undefined' || !__initial_auth_token)
+            ? signInAnonymously(auth)
+            : signInWithCustomToken(auth, __initial_auth_token);
+          await Promise.race([
+            signInPromise,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('雲端連線逾時，請檢查網絡後重新整理')), 15000))
+          ]);
 
           currentUser = auth.currentUser;
           isCloudEnabled = true;
@@ -2546,9 +2546,10 @@
           const dot = document.getElementById('cloud-status-dot');
           const statusBtn = document.getElementById('player-status-btn');
           if (dot) {
-            dot.classList.remove('bg-amber-400');
+            dot.classList.remove('bg-amber-400', 'animate-pulse');
             dot.classList.add('bg-emerald-400');
           }
+          if (statusBtn) statusBtn.title = '雲端已連線・點擊切換玩家名字';
           // 監聽雲端角色庫（若雲端為空且本地已有資料，自動將本地角色補同步至雲端，避免覆蓋遺失）
           unsubRoster = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters'), (snap) => {
             const cloudList = [];
@@ -2600,6 +2601,11 @@
         }
       } catch (err) {
         console.warn('Running in local offline mode:', err);
+        const dot = document.getElementById('cloud-status-dot');
+        if (dot) {
+          dot.classList.remove('bg-amber-400', 'bg-emerald-400', 'animate-pulse');
+          dot.classList.add('bg-red-400');
+        }
         const statusBtn = document.getElementById('player-status-btn');
         const errMsg = err?.message || String(err);
         if (statusBtn) {

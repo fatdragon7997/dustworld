@@ -760,6 +760,7 @@
             <div>
               <label class="text-xs text-jade-400 block">修士道號 / 姓名</label>
               <input type="text" data-field="name" data-lockable="true" value="無名散修" class="input-dao w-full text-lg font-bold text-gold-300 py-1 px-1.5 rounded-t" />
+              <div id="sheet-owner-label" class="hidden mt-1 text-[11px] text-gold-300/90"></div>
             </div>
             <div>
               <label class="text-xs text-jade-400 block">主修功法（職業）</label>
@@ -1443,7 +1444,7 @@
     let roster = [];
     let activeCharacterId = null;
     let isSheetEditing = false;
-    let rosterFilterMode = 'mine';
+    let rosterFilterMode = 'all'; // 主持人(dragon)預設睇全部團員；非主持人喺 render 時強制只睇自己
     let currentSheetSubTab = 'combat';
 
     let cultivationClasses = [];
@@ -1643,6 +1644,8 @@
     async function persistCharacter(charObj) {
       if (!charObj || !charObj.id) return;
       const idx = roster.findIndex(c => c.id === charObj.id);
+      // 主持人編輯朋友角色卡時，owner 永遠保留原玩家，唔會搬去主持人名下
+      if (idx >= 0 && roster[idx].ownerPlayer) charObj.ownerPlayer = roster[idx].ownerPlayer;
       if (idx >= 0) roster[idx] = charObj;
       else roster.push(charObj);
 
@@ -1779,7 +1782,22 @@
       document.getElementById('count-mine').textContent = myChars.length;
       document.getElementById('count-all').textContent = roster.length;
 
-      const listToShow = (isGm && rosterFilterMode === 'all') ? roster : myChars;
+      // 同步篩選掣樣式（主持人預設「全部」）
+      const btnMineEl = document.getElementById('filter-roster-mine');
+      const btnAllEl = document.getElementById('filter-roster-all');
+      if (btnMineEl && btnAllEl) {
+        const allActive = isGm && rosterFilterMode === 'all';
+        btnAllEl.className = allActive ? 'px-3 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition' : 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition';
+        btnMineEl.className = allActive ? 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition' : 'px-3 py-1.5 rounded-lg bg-jade-600 text-white font-bold transition';
+      }
+      const showAll = isGm && rosterFilterMode === 'all';
+      const listToShow = showAll
+        ? [...roster].sort((a, b) => {
+            const oa = (a.ownerPlayer || '未知').trim(), ob = (b.ownerPlayer || '未知').trim();
+            const mineFirst = (o) => o.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? 0 : 1;
+            return mineFirst(oa) - mineFirst(ob) || oa.localeCompare(ob, 'zh-Hant') || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
+          })
+        : myChars;
       const emptyEl = document.getElementById('empty-roster-state');
       const gridEl = document.getElementById('roster-grid-container');
 
@@ -1792,12 +1810,18 @@
       emptyEl.classList.add('hidden');
       gridEl.classList.remove('hidden');
 
+      let lastOwnerGroup = null;
       gridEl.innerHTML = listToShow.map(char => {
+        const ownerGroup = (char.ownerPlayer || '未知').trim() || '未知';
+        const groupHeader = (showAll && ownerGroup !== lastOwnerGroup)
+          ? `<div class="md:col-span-2 flex items-center gap-2 pt-2"><span class="text-sm font-bold text-gold-300"><i class="fa-solid fa-user mr-1.5"></i>${escapeHtml(ownerGroup)}${ownerGroup.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? '（我）' : ''}</span><span class="flex-1 border-t border-gold-500/25"></span></div>`
+          : '';
+        lastOwnerGroup = ownerGroup;
         const realm = getRealmInfo(char.level);
         const qiText = realm.qiBonus !== null ? `+${realm.qiBonus}` : '無';
         const ownerTag = isGm ? `<span class="px-2 py-0.5 rounded bg-ink-950 border border-gold-500/30 text-gold-300 text-[11px]"><i class="fa-solid fa-user mr-1"></i>${escapeHtml(char.ownerPlayer || '未知')}</span>` : '';
 
-        return `
+        return groupHeader + `
           <div onclick="openCharacterSheet('${char.id}')" class="dao-card rounded-2xl p-5 cursor-pointer hover:border-jade-400/70 transition group flex items-center gap-4">
             <img src="${escapeHtml(char.avatar || '')}" alt="${escapeHtml(char.name)}" class="w-20 h-20 rounded-xl object-cover border border-gold-500/40 shrink-0 bg-ink-950" onerror="this.src='https://placehold.co/160x160/121519/e6be5a?text=道'" />
             <div class="flex-1 min-w-0 space-y-1.5">
@@ -1877,6 +1901,15 @@
     }
 
     function populateSheetFields(char) {
+      const ownerLabel = document.getElementById('sheet-owner-label');
+      if (ownerLabel) {
+        if (isGMUser()) {
+          ownerLabel.textContent = '玩家：' + (char.ownerPlayer || '未知');
+          ownerLabel.classList.remove('hidden');
+        } else {
+          ownerLabel.classList.add('hidden');
+        }
+      }
       document.getElementById('char-avatar').src = char.avatar || 'https://placehold.co/160x160/121519/e6be5a?text=道';
       document.querySelectorAll('#single-sheet-main [data-field]').forEach(el => {
         const key = el.getAttribute('data-field');
@@ -2762,8 +2795,10 @@ if (!matchedClass) {
       const char = roster.find(c => c.id === charId);
       if (!char) return;
       pendingDeleteCharacterId = charId;
+      const ownerNote = (isGMUser() && (char.ownerPlayer || '').trim().toLowerCase() !== (currentPlayerName || '').trim().toLowerCase())
+        ? `（玩家：${char.ownerPlayer || '未知'}）` : '';
       document.getElementById('delete-character-message').textContent =
-        `確定刪除『${char.name || '新角色'}』？刪除後無法復原`;
+        `確定刪除『${char.name || '新角色'}』${ownerNote}？刪除後無法復原`;
       const modal = document.getElementById('delete-character-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');

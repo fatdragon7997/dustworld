@@ -1445,6 +1445,10 @@
     let activeCharacterId = null;
     let isSheetEditing = false;
     let rosterFilterMode = 'all'; // 主持人(dragon)預設睇全部團員；非主持人喺 render 時強制只睇自己
+    // 同步狀態（存入本地備份）：syncedIds=曾成功上雲端；pendingIds=待補推；deletedIds=刪除標記(tombstone)，防止已刪卡被本地舊副本復活；pendingDeleteIds=待補刪
+    let syncMeta = { syncedIds: [], pendingIds: [], deletedIds: {}, pendingDeleteIds: [] };
+    let cloudSyncFlushing = false;
+    let offlineToastShown = false;
     let currentSheetSubTab = 'combat';
 
     let cultivationClasses = [];
@@ -1620,7 +1624,8 @@
         localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify({
           roster,
           cultivationClasses,
-          cultivationArts
+          cultivationArts,
+          syncMeta
         }));
       } catch (e) {}
     }
@@ -1631,6 +1636,15 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.roster)) roster = parsed.roster;
+          if (parsed.syncMeta && typeof parsed.syncMeta === 'object') {
+            syncMeta = {
+              syncedIds: Array.isArray(parsed.syncMeta.syncedIds) ? parsed.syncMeta.syncedIds : [],
+              pendingIds: Array.isArray(parsed.syncMeta.pendingIds) ? parsed.syncMeta.pendingIds : [],
+              deletedIds: (parsed.syncMeta.deletedIds && typeof parsed.syncMeta.deletedIds === 'object') ? parsed.syncMeta.deletedIds : {},
+              pendingDeleteIds: Array.isArray(parsed.syncMeta.pendingDeleteIds) ? parsed.syncMeta.pendingDeleteIds : []
+            };
+          }
+          // 舊版備份無 syncMeta：本地卡一律當「未同步」處理，合併時保留並補推上雲端（救卡優先）
           if (Array.isArray(parsed.cultivationClasses) && parsed.cultivationClasses.length > 0) {
             cultivationClasses = parsed.cultivationClasses;
           }
@@ -1641,6 +1655,74 @@
       } catch (e) {}
     }
 
+    function isCloudReady() { return !!(isCloudEnabled && db && currentUser); }
+    function markPending(id) { if (!syncMeta.pendingIds.includes(id)) syncMeta.pendingIds.push(id); }
+    function clearPending(id) { syncMeta.pendingIds = syncMeta.pendingIds.filter(x => x !== id); }
+    function markSynced(id) { if (!syncMeta.syncedIds.includes(id)) syncMeta.syncedIds.push(id); }
+
+    async function flushPendingSync() {
+      if (!isCloudReady() || cloudSyncFlushing) return;
+      if (syncMeta.pendingIds.length === 0 && syncMeta.pendingDeleteIds.length === 0) return;
+      cloudSyncFlushing = true;
+      let failed = false;
+      try {
+        for (const id of [...syncMeta.pendingDeleteIds]) {
+          try {
+            await deleteDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', id));
+            syncMeta.pendingDeleteIds = syncMeta.pendingDeleteIds.filter(x => x !== id);
+          } catch (err) { failed = true; console.warn('Cloud delete retry failed:', err); }
+        }
+        for (const id of [...syncMeta.pendingIds]) {
+          const charObj = roster.find(c => c.id === id);
+          if (!charObj) { clearPending(id); continue; }
+          try {
+            await setDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', id), charObj);
+            markSynced(id); clearPending(id);
+          } catch (err) { failed = true; console.warn('Cloud save retry failed:', err); }
+        }
+      } finally {
+        cloudSyncFlushing = false;
+        saveLocalBackup();
+        if (failed) showToast('雲端同步失敗，已保留本機，稍後自動重試');
+      }
+    }
+    window.addEventListener('online', () => flushPendingSync());
+
+    // 本地與雲端合併（唔再整個覆蓋）：
+    // - 雲端有：用雲端版（本地有待補推修改或正編輯中則保留本地版並補推）
+    // - 本地獨有 + 從未同步成功：係未同步新卡，保留並補推上雲端
+    // - 本地獨有 + 曾同步成功：係雲端已被刪，唔復活
+    // - 有刪除標記：永遠唔復活，雲端仲有就補刪
+    function mergeCloudRoster(cloudList) {
+      const cloudIds = new Set(cloudList.map(c => c.id));
+      const localById = new Map(roster.map(c => [c.id, c]));
+      const merged = [];
+      for (const cloudChar of cloudList) {
+        if (syncMeta.deletedIds[cloudChar.id]) {
+          if (!syncMeta.pendingDeleteIds.includes(cloudChar.id)) syncMeta.pendingDeleteIds.push(cloudChar.id);
+          continue;
+        }
+        const local = localById.get(cloudChar.id);
+        const keepLocal = local && (syncMeta.pendingIds.includes(cloudChar.id) || (cloudChar.id === activeCharacterId && isSheetEditing));
+        merged.push(keepLocal ? local : cloudChar);
+        markSynced(cloudChar.id);
+        if (!keepLocal) clearPending(cloudChar.id);
+      }
+      for (const localChar of roster) {
+        if (cloudIds.has(localChar.id) || syncMeta.deletedIds[localChar.id]) continue;
+        if (syncMeta.syncedIds.includes(localChar.id) && !syncMeta.pendingIds.includes(localChar.id)) {
+          syncMeta.syncedIds = syncMeta.syncedIds.filter(x => x !== localChar.id);
+          continue; // 雲端已刪，唔復活
+        }
+        merged.push(localChar);
+        markPending(localChar.id); // 本地未同步卡：保留並補推
+      }
+      roster = merged;
+      saveLocalBackup();
+      if (!activeCharacterId) renderRosterLibrary();
+      flushPendingSync();
+    }
+
     async function persistCharacter(charObj) {
       if (!charObj || !charObj.id) return;
       const idx = roster.findIndex(c => c.id === charObj.id);
@@ -1648,27 +1730,37 @@
       if (idx >= 0 && roster[idx].ownerPlayer) charObj.ownerPlayer = roster[idx].ownerPlayer;
       if (idx >= 0) roster[idx] = charObj;
       else roster.push(charObj);
-
+      delete syncMeta.deletedIds[charObj.id];
+      markPending(charObj.id);
       saveLocalBackup();
 
-      if (isCloudEnabled && db && currentUser) {
+      if (isCloudReady()) {
         try {
           const ref = doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', charObj.id);
           await setDoc(ref, charObj);
+          markSynced(charObj.id); clearPending(charObj.id); saveLocalBackup();
         } catch (err) {
           console.warn('Cloud save character failed:', err);
-          showToast('雲端保存失敗：' + (err.message || err));
+          showToast('雲端保存失敗，已保留本機並會自動重試：' + (err.message || err));
         }
+      } else if (!offlineToastShown) {
+        offlineToastShown = true;
+        showToast('雲端未連線，角色已暫存本機，連線後自動同步');
       }
     }
 
     async function removeCharacterCloud(charId) {
       roster = roster.filter(c => c.id !== charId);
+      syncMeta.deletedIds[charId] = Date.now();
+      clearPending(charId);
+      syncMeta.syncedIds = syncMeta.syncedIds.filter(x => x !== charId);
+      if (!syncMeta.pendingDeleteIds.includes(charId)) syncMeta.pendingDeleteIds.push(charId);
       saveLocalBackup();
-      if (isCloudEnabled && db && currentUser) {
-        try {
-          await deleteDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', charId));
-        } catch (err) {}
+      if (isCloudReady()) {
+        await flushPendingSync();
+      } else if (!offlineToastShown) {
+        offlineToastShown = true;
+        showToast('雲端未連線，刪除已記錄本機，連線後自動同步');
       }
     }
 
@@ -3331,6 +3423,7 @@ if (!matchedClass) {
       }
       currentPlayerName = name;
       localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name);
+      rosterFilterMode = isGMUser() ? 'all' : 'mine'; // 切換玩家名後：主持人預設全部，普通玩家只見自己
       updatePlayerHeaderUI();
       closePlayerLoginModal();
       backToRosterLibrary();
@@ -3393,16 +3486,11 @@ if (!matchedClass) {
           }
           if (statusBtn) statusBtn.title = '雲端已連線・點擊切換玩家名字';
           // 監聽雲端角色庫（若雲端為空且本地已有資料，自動將本地角色補同步至雲端，避免覆蓋遺失）
+          offlineToastShown = false;
           unsubRoster = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters'), (snap) => {
             const cloudList = [];
             snap.forEach(d => cloudList.push(d.data()));
-            if (cloudList.length > 0) {
-              roster = cloudList;
-              saveLocalBackup();
-              if (!activeCharacterId) renderRosterLibrary();
-            } else if (roster.length > 0) {
-              roster.forEach(c => persistCharacter(c));
-            }
+            mergeCloudRoster(cloudList); // 合併而非覆蓋，本地未同步卡保留並補推
           }, (error) => {
             console.warn('Firestore characters listener error:', error);
             if (dot) {

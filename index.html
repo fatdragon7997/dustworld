@@ -188,8 +188,8 @@
 .spine:before,.spine:after{content:"";position:absolute;left:5px;right:5px;height:2px;background:#c9a45c99}
 .spine:before{top:6px}.spine:after{bottom:6px}
 .spine:hover{transform:translateY(-6px)}
-.spine .slip{background:linear-gradient(180deg,#f4ead0,#e7d8b4);color:#2b2118;padding:9px 2px;border:1px solid #b3a077;border-radius:2px;font-weight:bold;letter-spacing:2px;font-size:15px;box-shadow:0 1px 3px #0008}
-.spine .school{font-size:10.5px;color:#f0e4c4;margin-top:9px;letter-spacing:1px;text-shadow:0 1px 2px #000}
+.spine{overflow:hidden}.spine .slip{writing-mode:vertical-rl;text-orientation:upright;max-width:calc(100% - 4px);overflow:hidden;background:linear-gradient(180deg,#f4ead0,#e7d8b4);color:#2b2118;padding:9px 2px;border:1px solid #b3a077;border-radius:2px;font-weight:bold;letter-spacing:2px;font-size:15px;box-shadow:0 1px 3px #0008}
+.spine .school{writing-mode:vertical-rl;text-orientation:upright;max-width:100%;overflow:hidden;font-size:10.5px;color:#f0e4c4;margin-top:9px;letter-spacing:1px;text-shadow:0 1px 2px #000}
 .spine.dim{opacity:.2}
 @media(max-width:760px){
  .shelf-scene{width:100%;aspect-ratio:auto;height:560px;background-size:cover;background-position:40% center}

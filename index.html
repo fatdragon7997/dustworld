@@ -642,7 +642,7 @@
           <i class="fa-solid fa-repeat text-[10px] text-parchment-300/60 ml-0.5"></i>
         </button>
 
-        <button onclick="openCreateCharacterModal()" class="px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-bold transition flex items-center gap-1.5 shadow">
+        <button onclick="createCharacterDirectly()" class="create-character-btn px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-bold transition flex items-center gap-1.5 shadow">
           <i class="fa-solid fa-user-plus"></i>
           <span>建立角色</span>
         </button>
@@ -684,7 +684,7 @@
             </button>
           </div>
 
-          <button onclick="openCreateCharacterModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm transition shadow-lg flex items-center gap-1.5">
+          <button onclick="createCharacterDirectly()" class="create-character-btn px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm transition shadow-lg flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i>建立新角色
           </button>
         </div>
@@ -700,7 +700,7 @@
           點擊下方按鈕建立你的第一張角色卡，建立後系統會自動同步保存至你的玩家名下。
         </p>
         <div class="pt-2">
-          <button onclick="openCreateCharacterModal()" class="px-6 py-2.5 rounded-xl bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm transition shadow-lg">
+          <button onclick="createCharacterDirectly()" class="create-character-btn px-6 py-2.5 rounded-xl bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm transition shadow-lg">
             <i class="fa-solid fa-user-plus mr-1.5"></i>立即建立我的角色
           </button>
         </div>
@@ -1144,62 +1144,22 @@
     </details>
   </section>
 
-  <!-- Create New Character Modal (建立新角色視窗 + 自製修仙建卡規範提示) -->
-  <div id="create-character-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="dao-card rounded-2xl max-w-lg w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl max-h-[90vh] overflow-y-auto">
+  <!-- Delete Character Confirm Modal (刪除角色確認，金色 UI) -->
+  <div id="delete-character-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if (event.target === this) closeDeleteCharacterModal()">
+    <div class="dao-card rounded-2xl max-w-sm w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="delete-character-title" aria-describedby="delete-character-message">
       <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
-        <h3 class="font-calligraphy text-2xl text-gold-400">
-          <i class="fa-solid fa-user-plus text-jade-400 mr-2"></i>凝聚修士命盤（建立角色）
+        <h3 id="delete-character-title" class="font-calligraphy text-2xl text-gold-400">
+          <i class="fa-solid fa-triangle-exclamation text-cinnabar-500 mr-2"></i>刪除角色
         </h3>
-        <button onclick="closeCreateCharacterModal()" class="text-parchment-300 hover:text-white text-xl">
+        <button onclick="closeDeleteCharacterModal()" class="text-parchment-300 hover:text-white text-xl" title="取消">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-
-      <!-- 自製修仙建卡規範提示卡 -->
-      <div class="bg-ink-950/90 border border-jade-500/35 rounded-xl p-3 text-xs text-parchment-200/90 space-y-1">
-        <div class="font-bold text-jade-300"><i class="fa-solid fa-compass mr-1"></i>太虛修仙創角守則：</div>
-        <ul class="list-disc list-inside space-y-0.5 text-[11px] text-parchment-300/85">
-          <li><strong>屬性購點</strong>：採用 Point Buy 購點，種族固定為<strong>人類（配點自選 1項+2 與 1項+1）</strong>。</li>
-          <li><strong>年齡與背景</strong>：建議 <strong>15–20 歲</strong>（太老恐無壽元修煉），禁止邪惡陣營，非龍傲天背景即可。</li>
-          <li><strong>技能與豁免</strong>：自選 <strong>3 項技能熟練</strong>（煉丹、煉器創角不可選）、<strong>1 項豁免熟練</strong>。</li>
-          <li><strong>功法資源</strong>：每套功法各有自身資源（如真元、鬪氣、金針、燈魂），施展招式消耗該功法自身資源。</li>
-        </ul>
-      </div>
-
-      <div class="space-y-3 text-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="text-xs text-jade-300 block mb-1">修士道號 / 姓名 *</label>
-            <input type="text" id="new-char-name" placeholder="例如：林風、蘇清寒" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
-          </div>
-          <div>
-            <label class="text-xs text-jade-300 block mb-1">初始等級（1=凡人，2=煉氣初期）</label>
-            <input type="number" id="new-char-level" min="1" max="13" value="2" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="text-xs text-jade-300 block mb-1">主修功法（職業）</label>
-            <select id="new-char-class" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400"></select>
-          </div>
-          <div>
-            <label class="text-xs text-jade-300 block mb-1">心性陣營（禁邪惡）</label>
-            <input type="text" id="new-char-alignment" value="中立善良" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
-          </div>
-        </div>
-
-        <div>
-          <label class="text-xs text-jade-300 block mb-1">年齡與出身背景</label>
-          <input type="text" id="new-char-bg" placeholder="例如：17歲・山村獵戶之子，機緣拜入武館" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-1.5 text-parchment-100 focus:outline-none focus:border-jade-400" />
-        </div>
-      </div>
-
+      <p id="delete-character-message" class="text-sm text-parchment-100 leading-relaxed"></p>
       <div class="flex justify-end gap-2.5 pt-2">
-        <button onclick="closeCreateCharacterModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
-        <button onclick="confirmCreateCharacter()" class="px-5 py-2 rounded-lg bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm shadow-lg">
-          <i class="fa-solid fa-check mr-1.5"></i>建立角色卡
+        <button id="delete-character-cancel-btn" onclick="closeDeleteCharacterModal()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 border border-gold-500/30 text-parchment-200 text-sm font-semibold transition">取消</button>
+        <button id="delete-character-confirm-btn" onclick="confirmDeleteCharacter()" class="px-5 py-2 rounded-lg bg-gradient-to-r from-cinnabar-600 to-cinnabar-500 hover:from-cinnabar-500 hover:to-cinnabar-600 text-white font-bold text-sm shadow-lg border border-gold-400/40 transition">
+          <i class="fa-solid fa-trash mr-1.5"></i>確定刪除
         </button>
       </div>
     </div>
@@ -2763,39 +2723,87 @@ if (!matchedClass) {
       }
     };
 
-    // --- Create Character Modal ---
-    window.openCreateCharacterModal = function() {
-      const selectEl = document.getElementById('new-char-class');
-      selectEl.innerHTML = `<option value="">-- 暫不選定功法 --</option>` +
-        cultivationClasses.map(c => `<option value="${escapeHtml(c.name)}" ${c.id === 'class_jiaolong' ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
-      document.getElementById('new-char-name').value = '';
-      document.getElementById('create-character-modal').classList.remove('hidden');
-      document.getElementById('create-character-modal').classList.add('flex');
+    // --- Create Character Directly (按「建立角色」即出預設卡，唔彈表單) ---
+    let isCreatingCharacter = false;
+
+    window.createCharacterDirectly = async function() {
+      if (isCreatingCharacter) return;
+      isCreatingCharacter = true;
+      const createBtns = document.querySelectorAll('.create-character-btn');
+      createBtns.forEach(btn => { btn.disabled = true; btn.classList.add('opacity-60', 'pointer-events-none'); });
+      try {
+        const defaultClass = cultivationClasses.find(c => c.id === 'class_jiaolong') || cultivationClasses[0];
+        const newChar = createBlankCharacterObject(
+          '新角色',
+          2,
+          defaultClass ? defaultClass.name : '蛟龍拳法',
+          '中立善良',
+          '17歲・山村少年',
+          currentPlayerName
+        );
+        const persistPromise = persistCharacter(newChar);
+        openCharacterSheet(newChar.id);
+        if (!isSheetEditing) toggleSheetEditMode();
+        const nameInput = document.querySelector('#single-sheet-main [data-field="name"]');
+        if (nameInput) { nameInput.focus(); nameInput.select(); }
+        showToast('已建立新角色卡，請直接改名填資料');
+        await persistPromise;
+      } finally {
+        isCreatingCharacter = false;
+        createBtns.forEach(btn => { btn.disabled = false; btn.classList.remove('opacity-60', 'pointer-events-none'); });
+      }
     };
 
-    window.closeCreateCharacterModal = function() {
-      document.getElementById('create-character-modal').classList.add('hidden');
-      document.getElementById('create-character-modal').classList.remove('flex');
-    };
-
-    window.confirmCreateCharacter = function() {
-      const name = document.getElementById('new-char-name').value.trim() || '無名散修';
-      const level = Math.max(1, Math.min(20, Number(document.getElementById('new-char-level').value) || 2));
-      const className = document.getElementById('new-char-class').value;
-      const alignment = document.getElementById('new-char-alignment').value.trim() || '中立善良';
-      const bg = document.getElementById('new-char-bg').value.trim() || '17歲・山村少年';
-
-      const newChar = createBlankCharacterObject(name, level, className, alignment, bg, currentPlayerName);
-      persistCharacter(newChar);
-      closeCreateCharacterModal();
-      openCharacterSheet(newChar.id);
-      showToast(`已建立修士【${name}】角色卡！`);
-    };
+    // --- Delete Character Confirm (金色確認對話框，唔用原生 confirm) ---
+    let pendingDeleteCharacterId = null;
+    let isDeletingCharacter = false;
 
     window.deleteCharacterFromRoster = function(charId) {
-      removeCharacterCloud(charId);
-      renderRosterLibrary();
-      showToast('已刪除該角色卡');
+      const char = roster.find(c => c.id === charId);
+      if (!char) return;
+      pendingDeleteCharacterId = charId;
+      document.getElementById('delete-character-message').textContent =
+        `確定刪除『${char.name || '新角色'}』？刪除後無法復原`;
+      const modal = document.getElementById('delete-character-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('delete-character-cancel-btn').focus();
+    };
+
+    window.closeDeleteCharacterModal = function() {
+      if (isDeletingCharacter) return;
+      pendingDeleteCharacterId = null;
+      const modal = document.getElementById('delete-character-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.confirmDeleteCharacter = async function() {
+      if (!pendingDeleteCharacterId || isDeletingCharacter) return;
+      isDeletingCharacter = true;
+      const charId = pendingDeleteCharacterId;
+      const confirmBtn = document.getElementById('delete-character-confirm-btn');
+      const cancelBtn = document.getElementById('delete-character-cancel-btn');
+      confirmBtn.disabled = true;
+      cancelBtn.disabled = true;
+      confirmBtn.classList.add('opacity-60', 'pointer-events-none');
+      cancelBtn.classList.add('opacity-60', 'pointer-events-none');
+      try {
+        await removeCharacterCloud(charId);
+        if (activeCharacterId === charId) backToRosterLibrary();
+        else renderRosterLibrary();
+        showToast('已刪除該角色卡');
+      } finally {
+        pendingDeleteCharacterId = null;
+        isDeletingCharacter = false;
+        confirmBtn.disabled = false;
+        cancelBtn.disabled = false;
+        confirmBtn.classList.remove('opacity-60', 'pointer-events-none');
+        cancelBtn.classList.remove('opacity-60', 'pointer-events-none');
+        const modal = document.getElementById('delete-character-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
     };
 
     // --- Select Class Modal Inside Sheet ---
@@ -4823,19 +4831,6 @@ computeLayout();
 })();
 document.addEventListener('DOMContentLoaded',dwRenderLibrary);
 if(document.readyState!=='loading')dwRenderLibrary();
-/* 創角功法下拉：補齊 10 門功法（不改原有邏輯，僅在開啟時追加缺少選項） */
-(function(){var names=dwTechniques().map(function(e){return e.name});var tries=0;
- var iv=setInterval(function(){tries++;
-  if(typeof window.openCreateCharacterModal==='function'&&!window.openCreateCharacterModal._dwWrapped){
-   var orig=window.openCreateCharacterModal;
-   var wrapped=function(){orig.apply(this,arguments);
-    var sel=document.getElementById('new-char-class');if(!sel)return;
-    var have={};Array.prototype.forEach.call(sel.options,function(o){have[o.value]=1});
-    names.forEach(function(n){if(!have[n]){var o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o)}});};
-   wrapped._dwWrapped=true;window.openCreateCharacterModal=wrapped;clearInterval(iv);
-  }else if(tries>100)clearInterval(iv);
- },200);})();
-
 </script>
 </body>
 </html>

@@ -1367,9 +1367,6 @@
   <div id="dice-toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // --- Core Constants & Realm Table (自製修仙境界等級表) ---
     const GM_PLAYER_NAME = 'dragon';
@@ -1425,26 +1422,11 @@
     ];
 
     // --- Global Application State ---
-    // 【GitHub Pages / Canvas 分享 / 協作平台專用雲端設定區】
-    const CLOUD_APP_ID = 'xianxia-dustlist-app';
-    const CUSTOM_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyCniUuzhAPMT176CnA5bz2Zku3yn9h_nBE",
-      authDomain: "dustlist-d6151.firebaseapp.com",
-      databaseURL: "https://dustlist-d6151-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "dustlist-d6151",
-      storageBucket: "dustlist-d6151.firebasestorage.app",
-      messagingSenderId: "383280599267",
-      appId: "1:383280599267:web:507cfc8c0885ee95b075d6",
-      measurementId: "G-PJFFZ850N7"
-    };
+    // 後端：Cloudflare Worker + D1（取代 Firebase；玩家建立角色後保存，主持人 dragon 讀取全部）
+    const CLOUD_API_BASE = 'https://xian-shang-dnd.wong-dnd.workers.dev';
 
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let isCloudEnabled = false;
-    let unsubRoster = null;
-    let unsubClasses = null;
-    let unsubArts = null;
+    let cloudDocsLoaded = false;
+    let cloudPollTimer = null;
 
     let currentPlayerName = localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '';
     let roster = [];
@@ -1461,13 +1443,9 @@
     let syncRetryTimer = null;
     let syncLastError = '';
     let syncOfflineToastShown = false;
-    let firebaseApp = null;
-    let firebaseProjectId = '';
     let cloudBootInFlight = false;
     let cloudReconnectTimer = null;
     let cloudDefaults = null;
-    let classesListenerAttached = false;
-    let artsListenerAttached = false;
     let currentSheetSubTab = 'combat';
 
     let cultivationClasses = [];
@@ -1638,8 +1616,8 @@
     }
 
     // --- Persistence v2：雲端名冊 + 本機 Outbox ---
-    // 原則：建立／修改／刪除先寫入本機 outbox，再逐張獨立同步到 Firestore。
-    // 只有 Firestore 寫入成功回覆，或收到無 pending writes 的雲端 snapshot，才算「已同步」。
+    // 原則：建立／修改／刪除先寫入本機 outbox，再逐張獨立同步到雲端資料庫。
+    // 只有雲端 API 成功回覆，才算「已同步」。
     const SYNC_WRITE_TIMEOUT_MS = 12000;
 
     function cloneData(value) {
@@ -1647,14 +1625,14 @@
       return JSON.parse(JSON.stringify(value));
     }
 
-    function sanitizeForFirestore(value) {
+    function sanitizeForCloud(value) {
       if (Array.isArray(value)) {
-        return value.filter(v => v !== undefined).map(sanitizeForFirestore);
+        return value.filter(v => v !== undefined).map(sanitizeForCloud);
       }
       if (value && typeof value === 'object') {
         const out = {};
         Object.entries(value).forEach(([key, val]) => {
-          if (val !== undefined && typeof val !== 'function') out[key] = sanitizeForFirestore(val);
+          if (val !== undefined && typeof val !== 'function') out[key] = sanitizeForCloud(val);
         });
         return out;
       }
@@ -1669,62 +1647,23 @@
       return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
     }
 
-    // 寫入改用 Firestore REST：SDK 的 mutation stream 曾長時間不回覆，令保存／刪除卡住；
-    // REST 請求可真正逾時取消、逐張獨立重試。讀取仍用 SDK 即時監聽，其他裝置會即時收到更新。
-    function firestoreRestValue(value) {
-      if (value === null) return { nullValue: null };
-      if (typeof value === 'boolean') return { booleanValue: value };
-      if (typeof value === 'number') {
-        if (!Number.isFinite(value)) return { integerValue: '0' };
-        return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
-      }
-      if (typeof value === 'string') return { stringValue: value };
-      if (Array.isArray(value)) {
-        return { arrayValue: { values: value.filter(v => v !== undefined).map(firestoreRestValue) } };
-      }
-      if (value && typeof value === 'object') {
-        const fields = {};
-        Object.entries(value).forEach(([key, val]) => {
-          if (val !== undefined && typeof val !== 'function') fields[key] = firestoreRestValue(val);
-        });
-        return { mapValue: { fields } };
-      }
-      return { stringValue: String(value ?? '') };
-    }
-
-    function firestoreRestFields(obj) {
-      const fields = {};
-      Object.entries(sanitizeForFirestore(cloneData(obj)) || {}).forEach(([key, val]) => {
-        fields[key] = firestoreRestValue(val);
-      });
-      return fields;
-    }
-
-    async function firestoreRestRequest(collectionName, docId, method, obj, label) {
-      if (!currentUser || !firebaseProjectId) throw new Error('雲端登入未完成');
-      const token = await withTimeout(currentUser.getIdToken(), SYNC_WRITE_TIMEOUT_MS, label + '登入確認');
-      const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(firebaseProjectId)
-        + '/databases/(default)/documents/artifacts/' + encodeURIComponent(CLOUD_APP_ID)
-        + '/public/data/' + encodeURIComponent(collectionName) + '/' + encodeURIComponent(docId);
+    async function cloudApiRequest(path, method, obj, label) {
+      if (!currentPlayerName) throw new Error('請先輸入玩家名字');
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), SYNC_WRITE_TIMEOUT_MS);
       try {
-        const resp = await fetch(url, {
+        const resp = await fetch(CLOUD_API_BASE + path, {
           method,
           headers: {
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'x-player-name': encodeURIComponent(currentPlayerName)
           },
-          body: method === 'PATCH' ? JSON.stringify({ fields: firestoreRestFields(obj) }) : undefined,
+          body: obj === undefined ? undefined : JSON.stringify(sanitizeForCloud(cloneData(obj))),
           signal: controller.signal
         });
-        if (resp.ok || (method === 'DELETE' && resp.status === 404)) return;
-        let detail = '';
-        try {
-          const errBody = await resp.json();
-          detail = (errBody && errBody.error && errBody.error.message) || '';
-        } catch (e) {}
-        throw new Error(label + '失敗（' + resp.status + (detail ? '：' + detail : '') + '）');
+        const body = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(label + '失敗（' + resp.status + (body.error ? '：' + body.error : '') + '）');
+        return body;
       } catch (err) {
         if (err && err.name === 'AbortError') throw new Error(label + '逾時');
         throw err;
@@ -1733,12 +1672,18 @@
       }
     }
 
-    function firestoreRestWrite(collectionName, docId, obj, label) {
-      return firestoreRestRequest(collectionName, docId, 'PATCH', obj, label);
+    function cloudWrite(collectionName, docId, obj, label) {
+      const path = collectionName === 'characters'
+        ? '/api/dustworld/characters/' + encodeURIComponent(docId)
+        : '/api/dustworld/docs/' + encodeURIComponent(collectionName) + '/' + encodeURIComponent(docId);
+      return cloudApiRequest(path, 'PUT', obj, label);
     }
 
-    function firestoreRestDelete(collectionName, docId, label) {
-      return firestoreRestRequest(collectionName, docId, 'DELETE', null, label);
+    function cloudDelete(collectionName, docId, label) {
+      const path = collectionName === 'characters'
+        ? '/api/dustworld/characters/' + encodeURIComponent(docId)
+        : '/api/dustworld/docs/' + encodeURIComponent(collectionName) + '/' + encodeURIComponent(docId);
+      return cloudApiRequest(path, 'DELETE', undefined, label);
     }
 
     function pendingSyncCount() {
@@ -1751,7 +1696,7 @@
       if (!badge) return;
       const pending = pendingSyncCount();
       const base = 'px-1.5 py-0.5 rounded border text-[10px] font-bold ';
-      let text = '連接中';
+      let text = currentPlayerName ? '連接中' : '待登入';
       let cls = base + 'bg-amber-500/15 border-amber-400/40 text-amber-300';
       if (pending > 0 && syncInFlight.size > 0) {
         text = '同步中 ' + pending;
@@ -1888,7 +1833,7 @@
       }
     }
 
-    function isCloudReady() { return !!(isCloudEnabled && db && currentUser); }
+    function isCloudReady() { return !!currentPlayerName; }
 
     function rebuildRosterFromCloud() {
       if (!cloudRosterLoaded) {
@@ -1925,8 +1870,8 @@
       syncInFlight.set(key, 'upsert:' + entry.updatedAt);
       renderSyncStatus();
       try {
-        const cloudChar = sanitizeForFirestore(cloneData(entry.char));
-        await firestoreRestWrite('characters', charId, cloudChar, '角色保存');
+        const cloudChar = sanitizeForCloud(cloneData(entry.char));
+        await cloudWrite('characters', charId, cloudChar, '角色保存');
         const current = syncOutbox.upserts[charId];
         if (current && current.updatedAt === entry.updatedAt) delete syncOutbox.upserts[charId];
         const idx = cloudRoster.findIndex(c => c.id === charId);
@@ -1957,7 +1902,7 @@
       syncInFlight.set(key, 'delete:' + entry.queuedAt);
       renderSyncStatus();
       try {
-        await firestoreRestDelete('characters', charId, '角色刪除');
+        await cloudDelete('characters', charId, '角色刪除');
         const current = syncOutbox.deletes[charId];
         if (current && current.queuedAt === entry.queuedAt) delete syncOutbox.deletes[charId];
         cloudRoster = cloudRoster.filter(c => c.id !== charId);
@@ -1990,7 +1935,9 @@
       let earliestRetry = null;
       // 建立／修改與刪除並行處理；任何一項逾時或失敗都不阻塞其他角色。
       Object.entries(syncOutbox.upserts).forEach(([charId, entry]) => {
-        if (entry.legacyRescue && !cloudRosterLoaded) return; // 先等第一次 snapshot，避免舊副本覆蓋雲端新版
+        if (entry.legacyRescue && !cloudRosterLoaded) return; // 先等第一次雲端名冊，避免舊副本覆蓋雲端新版
+        const entryOwner = String(entry.char.ownerPlayer || '').trim().toLowerCase();
+        if (!isGMUser() && entryOwner && entryOwner !== (currentPlayerName || '').trim().toLowerCase()) return;
         if (!force && entry.nextRetryAt && entry.nextRetryAt > now) {
           earliestRetry = earliestRetry === null ? entry.nextRetryAt : Math.min(earliestRetry, entry.nextRetryAt);
           return;
@@ -2042,7 +1989,9 @@
         const cloudChar = cloudById.get(charId);
         if (entry.legacyRescue) {
           // 舊版本地副本只用來救回雲端不存在的卡，絕不覆蓋雲端已有版本。
-          if (cloudChar || (cleanCloud.length > 0 && !entry.legacyEligible)) {
+          const legacyOwner = String(entry.char.ownerPlayer || '').trim().toLowerCase();
+          const legacyMine = isGMUser() || legacyOwner === (currentPlayerName || '').trim().toLowerCase();
+          if (cloudChar || !legacyMine || (cleanCloud.length > 0 && !entry.legacyEligible)) {
             delete syncOutbox.upserts[charId];
           } else {
             entry.legacyRescue = false;
@@ -2111,7 +2060,7 @@
 
       if (isCloudReady()) {
         try {
-          await firestoreRestWrite('cultivation_classes', clsObj.id, clsObj, '功法保存');
+          await cloudWrite('cultivation_classes', clsObj.id, clsObj, '功法保存');
         } catch (err) {}
       }
     }
@@ -2124,7 +2073,7 @@
 
       if (isCloudReady()) {
         try {
-          await firestoreRestWrite('cultivation_arts', artObj.id, artObj, '招式保存');
+          await cloudWrite('cultivation_arts', artObj.id, artObj, '招式保存');
         } catch (err) {}
       }
     }
@@ -2134,7 +2083,7 @@
       saveLocalBackup();
       if (isCloudReady()) {
         try {
-          await firestoreRestDelete('cultivation_arts', artId, '招式刪除');
+          await cloudDelete('cultivation_arts', artId, '招式刪除');
         } catch (err) {}
       }
     }
@@ -3820,7 +3769,11 @@ if (!matchedClass) {
       rosterFilterMode = isGMUser() ? 'all' : 'mine'; // 切換玩家名後：主持人預設全部，普通玩家只見自己
       updatePlayerHeaderUI();
       closePlayerLoginModal();
+      cloudRoster = [];
+      cloudRosterLoaded = false;
+      cloudDocsLoaded = false;
       backToRosterLibrary();
+      bootCloudSync(true);
       showToast(`歡迎修士玩家【${name}】踏入太虛仙途！`);
     };
 
@@ -3834,117 +3787,59 @@ if (!matchedClass) {
       }
     }
 
-    // --- App Boot & Firebase Cloud Sync v2 ---
+    // --- App Boot & Cloudflare Cloud Sync ---
     function scheduleCloudReconnect(delayMs) {
       if (cloudReconnectTimer) return;
       cloudReconnectTimer = setTimeout(() => {
         cloudReconnectTimer = null;
-        bootCloudSync();
+        bootCloudSync(false);
       }, Math.max(3000, delayMs || 10000));
     }
 
-    async function bootCloudSync() {
+    async function loadCloudDocs() {
+      const [classesBody, artsBody] = await Promise.all([
+        cloudApiRequest('/api/dustworld/docs/cultivation_classes', 'GET', undefined, '功法讀取'),
+        cloudApiRequest('/api/dustworld/docs/cultivation_arts', 'GET', undefined, '招式讀取')
+      ]);
+      const cloudCls = Array.isArray(classesBody.docs) ? classesBody.docs : [];
+      const cloudArts = Array.isArray(artsBody.docs) ? artsBody.docs : [];
+      if (cloudCls.length > 0) {
+        cultivationClasses = cloudCls;
+        renderClassesLibrary();
+      } else if (isGMUser() && cloudDefaults) {
+        cloudDefaults.classes.forEach(c => persistClass(c));
+      }
+      if (cloudArts.length > 0) {
+        cultivationArts = cloudArts;
+        if (!document.getElementById('art-class-detail-view').classList.contains('hidden')) {
+          renderArtsDetailContent();
+        }
+        if (activeCharacterId) renderUnlockedArtsOnSheet();
+      } else if (isGMUser() && cloudDefaults) {
+        cloudDefaults.arts.forEach(a => persistArt(a));
+      }
+      cloudDocsLoaded = true;
+      saveLocalBackup();
+    }
+
+    async function bootCloudSync(forceDocs) {
       if (cloudBootInFlight) return;
-      if (isCloudReady() && unsubRoster && classesListenerAttached && artsListenerAttached) {
-        flushCharacterSync(false);
+      if (!currentPlayerName) {
+        renderSyncStatus();
         return;
       }
       cloudBootInFlight = true;
       renderSyncStatus();
       try {
-        let fbConfig = CUSTOM_FIREBASE_CONFIG;
-        if (!fbConfig && typeof __firebase_config !== 'undefined' && __firebase_config) {
-          fbConfig = JSON.parse(__firebase_config);
-        }
-        if (!fbConfig) throw new Error('未設定雲端資料庫');
-
-        firebaseProjectId = fbConfig.projectId || firebaseProjectId;
-        if (!firebaseApp) firebaseApp = initializeApp(fbConfig);
-        if (!auth) auth = getAuth(firebaseApp);
-        if (!db) db = getFirestore(firebaseApp);
-
-        if (!auth.currentUser) {
-          const signInPromise = (CUSTOM_FIREBASE_CONFIG || typeof __initial_auth_token === 'undefined' || !__initial_auth_token)
-            ? signInAnonymously(auth)
-            : signInWithCustomToken(auth, __initial_auth_token);
-          await withTimeout(signInPromise, 15000, '雲端登入');
-        }
-        currentUser = auth.currentUser;
-        if (!currentUser) throw new Error('雲端登入未完成');
-        isCloudEnabled = true;
+        const body = await cloudApiRequest('/api/dustworld/characters', 'GET', undefined, '角色讀取');
+        handleCloudRosterSnapshot(Array.isArray(body.characters) ? body.characters : [], null);
+        if (forceDocs || !cloudDocsLoaded) await loadCloudDocs();
         syncOfflineToastShown = false;
-        syncLastError = '';
-
-        if (!unsubRoster) {
-          unsubRoster = onSnapshot(
-            collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters'),
-            (snap) => {
-              const cloudList = [];
-              snap.forEach(d => {
-                const data = d.data() || {};
-                cloudList.push({ ...data, id: data.id || d.id });
-              });
-              handleCloudRosterSnapshot(cloudList, snap.metadata);
-            },
-            (error) => {
-              console.warn('Firestore characters listener error:', error);
-              unsubRoster = null;
-              isCloudEnabled = false;
-              cloudRosterLoaded = false;
-              syncLastError = '角色雲端讀取失敗：' + (error.message || error);
-              renderSyncStatus();
-              scheduleCloudReconnect(10000);
-            }
-          );
-        }
-
-        if (!classesListenerAttached) {
-          classesListenerAttached = true;
-          unsubClasses = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_classes'), (snap) => {
-            const cloudCls = [];
-            snap.forEach(d => cloudCls.push(d.data()));
-            if (cloudCls.length > 0) {
-              cultivationClasses = cloudCls;
-              saveLocalBackup();
-              renderClassesLibrary();
-            } else if (cloudDefaults) {
-              cloudDefaults.classes.forEach(c => persistClass(c));
-            }
-          }, (error) => {
-            console.warn('Firestore classes listener error:', error);
-            classesListenerAttached = false;
-            scheduleCloudReconnect(15000);
-          });
-        }
-
-        if (!artsListenerAttached) {
-          artsListenerAttached = true;
-          unsubArts = onSnapshot(collection(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts'), (snap) => {
-            const cloudArts = [];
-            snap.forEach(d => cloudArts.push(d.data()));
-            if (cloudArts.length > 0) {
-              cultivationArts = cloudArts;
-              saveLocalBackup();
-              if (!document.getElementById('art-class-detail-view').classList.contains('hidden')) {
-                renderArtsDetailContent();
-              }
-              if (activeCharacterId) renderUnlockedArtsOnSheet();
-            } else if (cloudDefaults) {
-              cloudDefaults.arts.forEach(a => persistArt(a));
-            }
-          }, (error) => {
-            console.warn('Firestore arts listener error:', error);
-            artsListenerAttached = false;
-            scheduleCloudReconnect(15000);
-          });
-        }
-
         renderSyncStatus();
         flushCharacterSync(true);
       } catch (err) {
         console.warn('Cloud sync boot failed:', err);
-        isCloudEnabled = false;
-        syncLastError = '雲端連接失敗：' + ((err && err.message) || err);
+        syncLastError = (err && err.message) || String(err);
         renderSyncStatus();
         scheduleCloudReconnect(10000);
       } finally {
@@ -3964,7 +3859,12 @@ if (!matchedClass) {
       renderRosterLibrary();
       renderClassesLibrary();
       renderSyncStatus();
-      bootCloudSync();
+      bootCloudSync(true);
+      if (!cloudPollTimer) {
+        cloudPollTimer = setInterval(() => {
+          if (!document.hidden && currentPlayerName) bootCloudSync(false);
+        }, 15000);
+      }
     }
 
     bindAutoSaveFields();

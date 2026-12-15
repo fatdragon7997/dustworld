@@ -690,6 +690,9 @@
         </div>
       </div>
 
+      <!-- 主持人玩家名單：按登入名字統計已建立角色嘅玩家 -->
+      <div id="player-roster-panel" class="hidden dao-card rounded-2xl px-4 py-3.5 sm:px-5"></div>
+
       <!-- 空狀態引導畫面 -->
       <div id="empty-roster-state" class="dao-card rounded-2xl p-10 text-center space-y-4 max-w-xl mx-auto my-8">
         <div class="w-16 h-16 rounded-full bg-jade-900/50 border border-jade-400/40 flex items-center justify-center mx-auto text-3xl text-gold-400">
@@ -1445,6 +1448,7 @@
     let activeCharacterId = null;
     let isSheetEditing = false;
     let rosterFilterMode = 'all'; // 主持人(dragon)預設睇全部團員；非主持人喺 render 時強制只睇自己
+    let rosterPlayerFilter = ''; // 主持人喺玩家名單點選某位玩家時，只顯示該玩家角色
     // 同步狀態（存入本地備份）：syncedIds=曾成功上雲端；pendingIds=待補推；deletedIds=刪除標記(tombstone)，防止已刪卡被本地舊副本復活；pendingDeleteIds=待補刪
     let syncMeta = { syncedIds: [], pendingIds: [], deletedIds: {}, pendingDeleteIds: [] };
     let cloudSyncFlushing = false;
@@ -1845,6 +1849,7 @@
     // --- Roster Library & Character Cards ---
     window.setRosterFilter = function(mode) {
       rosterFilterMode = mode;
+      rosterPlayerFilter = '';
       const btnMine = document.getElementById('filter-roster-mine');
       const btnAll = document.getElementById('filter-roster-all');
       if (mode === 'mine') {
@@ -1854,6 +1859,13 @@
         btnAll.className = 'px-3 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition';
         btnMine.className = 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition';
       }
+      renderRosterLibrary();
+    };
+
+    window.setRosterPlayerFilter = function(playerKey) {
+      if (!isGMUser()) return;
+      rosterPlayerFilter = rosterPlayerFilter === playerKey ? '' : playerKey;
+      if (rosterPlayerFilter) rosterFilterMode = 'all';
       renderRosterLibrary();
     };
 
@@ -1874,6 +1886,48 @@
       document.getElementById('count-mine').textContent = myChars.length;
       document.getElementById('count-all').textContent = roster.length;
 
+      // 主持人玩家名單：以角色 ownerPlayer（即登入時輸入嘅玩家名字）去重統計
+      const playerPanel = document.getElementById('player-roster-panel');
+      if (playerPanel) {
+        if (!isGm) {
+          playerPanel.classList.add('hidden');
+          playerPanel.innerHTML = '';
+          rosterPlayerFilter = '';
+        } else {
+          const playerMap = new Map();
+          roster.forEach(char => {
+            const displayName = (char.ownerPlayer || '').trim() || '未知';
+            const playerKey = displayName.toLowerCase();
+            const existing = playerMap.get(playerKey);
+            if (existing) existing.count += 1;
+            else playerMap.set(playerKey, { key: playerKey, name: displayName, count: 1 });
+          });
+          const currentPlayerKey = (currentPlayerName || '').trim().toLowerCase();
+          const players = [...playerMap.values()].sort((a, b) => {
+            const mineFirst = (player) => player.key === currentPlayerKey ? 0 : 1;
+            return mineFirst(a) - mineFirst(b) || b.count - a.count || a.name.localeCompare(b.name, 'zh-Hant');
+          });
+          if (rosterPlayerFilter && !playerMap.has(rosterPlayerFilter)) rosterPlayerFilter = '';
+          const playerChips = players.length
+            ? players.map(player => {
+                const selected = rosterPlayerFilter === player.key;
+                const mineLabel = player.key === currentPlayerKey ? '（我）' : '';
+                return `<button type="button" data-player-filter="${escapeHtml(player.key)}" onclick="setRosterPlayerFilter(this.dataset.playerFilter)" class="px-3 py-1.5 rounded-full border text-xs sm:text-sm font-semibold transition ${selected ? 'bg-gold-500 border-gold-400 text-ink-950' : 'bg-ink-950/70 border-gold-500/30 text-parchment-200 hover:border-gold-400/70 hover:text-gold-300'}" title="只顯示 ${escapeHtml(player.name)} 嘅角色"><i class="fa-solid fa-user mr-1.5"></i>${escapeHtml(player.name)}${mineLabel}<span class="ml-1.5 opacity-75">${player.count} 張角色</span></button>`;
+              }).join('')
+            : '<span class="text-xs sm:text-sm text-parchment-300/70">暫時未有玩家建立角色</span>';
+          playerPanel.classList.remove('hidden');
+          playerPanel.innerHTML = `
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-calligraphy text-lg text-gold-300 tracking-wider"><i class="fa-solid fa-users text-jade-400 mr-1.5"></i>玩家名單</span>
+                <span class="text-xs sm:text-sm text-parchment-300/80">共 <strong class="text-gold-300">${players.length}</strong> 位玩家 · ${roster.length} 張角色</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">${playerChips}</div>
+              ${rosterPlayerFilter ? '<button type="button" onclick="setRosterPlayerFilter(\'\')" class="text-xs text-jade-300 hover:text-jade-200 font-semibold transition">顯示全部</button>' : ''}
+            </div>`;
+        }
+      }
+
       // 同步篩選掣樣式（主持人預設「全部」）
       const btnMineEl = document.getElementById('filter-roster-mine');
       const btnAllEl = document.getElementById('filter-roster-all');
@@ -1883,13 +1937,18 @@
         btnMineEl.className = allActive ? 'px-3 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition' : 'px-3 py-1.5 rounded-lg bg-jade-600 text-white font-bold transition';
       }
       const showAll = isGm && rosterFilterMode === 'all';
-      const listToShow = showAll
-        ? [...roster].sort((a, b) => {
-            const oa = (a.ownerPlayer || '未知').trim(), ob = (b.ownerPlayer || '未知').trim();
-            const mineFirst = (o) => o.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? 0 : 1;
-            return mineFirst(oa) - mineFirst(ob) || oa.localeCompare(ob, 'zh-Hant') || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
-          })
-        : myChars;
+      const selectedPlayerKey = isGm ? rosterPlayerFilter : '';
+      const listToShow = selectedPlayerKey
+        ? roster
+            .filter(char => ((char.ownerPlayer || '').trim() || '未知').toLowerCase() === selectedPlayerKey)
+            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant'))
+        : showAll
+          ? [...roster].sort((a, b) => {
+              const oa = (a.ownerPlayer || '未知').trim(), ob = (b.ownerPlayer || '未知').trim();
+              const mineFirst = (o) => o.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? 0 : 1;
+              return mineFirst(oa) - mineFirst(ob) || oa.localeCompare(ob, 'zh-Hant') || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
+            })
+          : myChars;
       const emptyEl = document.getElementById('empty-roster-state');
       const gridEl = document.getElementById('roster-grid-container');
 
@@ -1905,7 +1964,7 @@
       let lastOwnerGroup = null;
       gridEl.innerHTML = listToShow.map(char => {
         const ownerGroup = (char.ownerPlayer || '未知').trim() || '未知';
-        const groupHeader = (showAll && ownerGroup !== lastOwnerGroup)
+        const groupHeader = (showAll && !selectedPlayerKey && ownerGroup !== lastOwnerGroup)
           ? `<div class="md:col-span-2 flex items-center gap-2 pt-2"><span class="text-sm font-bold text-gold-300"><i class="fa-solid fa-user mr-1.5"></i>${escapeHtml(ownerGroup)}${ownerGroup.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? '（我）' : ''}</span><span class="flex-1 border-t border-gold-500/25"></span></div>`
           : '';
         lastOwnerGroup = ownerGroup;

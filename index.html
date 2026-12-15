@@ -1369,7 +1369,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // --- Core Constants & Realm Table (自製修仙境界等級表) ---
     const GM_PLAYER_NAME = 'dragon';
@@ -1462,6 +1462,7 @@
     let syncLastError = '';
     let syncOfflineToastShown = false;
     let firebaseApp = null;
+    let firebaseProjectId = '';
     let cloudBootInFlight = false;
     let cloudReconnectTimer = null;
     let cloudDefaults = null;
@@ -1668,8 +1669,76 @@
       return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
     }
 
-    function characterDocRef(charId) {
-      return doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'characters', charId);
+    // 寫入改用 Firestore REST：SDK 的 mutation stream 曾長時間不回覆，令保存／刪除卡住；
+    // REST 請求可真正逾時取消、逐張獨立重試。讀取仍用 SDK 即時監聽，其他裝置會即時收到更新。
+    function firestoreRestValue(value) {
+      if (value === null) return { nullValue: null };
+      if (typeof value === 'boolean') return { booleanValue: value };
+      if (typeof value === 'number') {
+        if (!Number.isFinite(value)) return { integerValue: '0' };
+        return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+      }
+      if (typeof value === 'string') return { stringValue: value };
+      if (Array.isArray(value)) {
+        return { arrayValue: { values: value.filter(v => v !== undefined).map(firestoreRestValue) } };
+      }
+      if (value && typeof value === 'object') {
+        const fields = {};
+        Object.entries(value).forEach(([key, val]) => {
+          if (val !== undefined && typeof val !== 'function') fields[key] = firestoreRestValue(val);
+        });
+        return { mapValue: { fields } };
+      }
+      return { stringValue: String(value ?? '') };
+    }
+
+    function firestoreRestFields(obj) {
+      const fields = {};
+      Object.entries(sanitizeForFirestore(cloneData(obj)) || {}).forEach(([key, val]) => {
+        fields[key] = firestoreRestValue(val);
+      });
+      return fields;
+    }
+
+    async function firestoreRestRequest(collectionName, docId, method, obj, label) {
+      if (!currentUser || !firebaseProjectId) throw new Error('雲端登入未完成');
+      const token = await withTimeout(currentUser.getIdToken(), SYNC_WRITE_TIMEOUT_MS, label + '登入確認');
+      const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(firebaseProjectId)
+        + '/databases/(default)/documents/artifacts/' + encodeURIComponent(CLOUD_APP_ID)
+        + '/public/data/' + encodeURIComponent(collectionName) + '/' + encodeURIComponent(docId);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), SYNC_WRITE_TIMEOUT_MS);
+      try {
+        const resp = await fetch(url, {
+          method,
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          },
+          body: method === 'PATCH' ? JSON.stringify({ fields: firestoreRestFields(obj) }) : undefined,
+          signal: controller.signal
+        });
+        if (resp.ok || (method === 'DELETE' && resp.status === 404)) return;
+        let detail = '';
+        try {
+          const errBody = await resp.json();
+          detail = (errBody && errBody.error && errBody.error.message) || '';
+        } catch (e) {}
+        throw new Error(label + '失敗（' + resp.status + (detail ? '：' + detail : '') + '）');
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw new Error(label + '逾時');
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function firestoreRestWrite(collectionName, docId, obj, label) {
+      return firestoreRestRequest(collectionName, docId, 'PATCH', obj, label);
+    }
+
+    function firestoreRestDelete(collectionName, docId, label) {
+      return firestoreRestRequest(collectionName, docId, 'DELETE', null, label);
     }
 
     function pendingSyncCount() {
@@ -1857,7 +1926,7 @@
       renderSyncStatus();
       try {
         const cloudChar = sanitizeForFirestore(cloneData(entry.char));
-        await withTimeout(setDoc(characterDocRef(charId), cloudChar), SYNC_WRITE_TIMEOUT_MS, '角色保存');
+        await firestoreRestWrite('characters', charId, cloudChar, '角色保存');
         const current = syncOutbox.upserts[charId];
         if (current && current.updatedAt === entry.updatedAt) delete syncOutbox.upserts[charId];
         const idx = cloudRoster.findIndex(c => c.id === charId);
@@ -1888,7 +1957,7 @@
       syncInFlight.set(key, 'delete:' + entry.queuedAt);
       renderSyncStatus();
       try {
-        await withTimeout(deleteDoc(characterDocRef(charId)), SYNC_WRITE_TIMEOUT_MS, '角色刪除');
+        await firestoreRestDelete('characters', charId, '角色刪除');
         const current = syncOutbox.deletes[charId];
         if (current && current.queuedAt === entry.queuedAt) delete syncOutbox.deletes[charId];
         cloudRoster = cloudRoster.filter(c => c.id !== charId);
@@ -2042,7 +2111,7 @@
 
       if (isCloudReady()) {
         try {
-          await withTimeout(setDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_classes', clsObj.id), sanitizeForFirestore(cloneData(clsObj))), SYNC_WRITE_TIMEOUT_MS, '功法保存');
+          await firestoreRestWrite('cultivation_classes', clsObj.id, clsObj, '功法保存');
         } catch (err) {}
       }
     }
@@ -2055,7 +2124,7 @@
 
       if (isCloudReady()) {
         try {
-          await withTimeout(setDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts', artObj.id), sanitizeForFirestore(cloneData(artObj))), SYNC_WRITE_TIMEOUT_MS, '招式保存');
+          await firestoreRestWrite('cultivation_arts', artObj.id, artObj, '招式保存');
         } catch (err) {}
       }
     }
@@ -2065,7 +2134,7 @@
       saveLocalBackup();
       if (isCloudReady()) {
         try {
-          await withTimeout(deleteDoc(doc(db, 'artifacts', CLOUD_APP_ID, 'public', 'data', 'cultivation_arts', artId)), SYNC_WRITE_TIMEOUT_MS, '招式刪除');
+          await firestoreRestDelete('cultivation_arts', artId, '招式刪除');
         } catch (err) {}
       }
     }
@@ -3789,6 +3858,7 @@ if (!matchedClass) {
         }
         if (!fbConfig) throw new Error('未設定雲端資料庫');
 
+        firebaseProjectId = fbConfig.projectId || firebaseProjectId;
         if (!firebaseApp) firebaseApp = initializeApp(fbConfig);
         if (!auth) auth = getAuth(firebaseApp);
         if (!db) db = getFirestore(firebaseApp);

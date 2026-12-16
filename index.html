@@ -590,16 +590,15 @@
 
 
     /* 名牌 / 跑團 */
-    /* 場景立繪（2026-12-16 Wong：兩版統一用 demo 大半身框）：
-       五個位共用同一框高；框底沉入對話框頂後 3.5rem，框高 = 場景高百分比
-       （手機42%／≥640px 48%／≥1024px 52%）×多人縮細 + 沉入嘅 3.5rem，
-       露喺對話框上面嘅可見高度約係嗰個百分比。多人縮細只縮框高，唔改位置。 */
+    /* 場景立繪（2026-12-16 Wong：用返截圖嗰個大小，放低3cm，對話框蓋着腿）：
+       人物原大小顯示（唔放大裁腰），人物高約場景高55%（3人時）；
+       截圖腳底喺對話框頂上約57px，放低3cm後框底沉入對話框頂後56px，腿腳俾對話框遮住。 */
     .play-scene{--slot-scale:1}
     .play-scene[data-count="3"]{--slot-scale:.92}
     .play-scene[data-count="4"]{--slot-scale:.84}
     .play-scene[data-count="5"]{--slot-scale:.76}
-    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 3.5rem);
-      width:54%;height:calc(42% * var(--slot-scale) + 3.5rem);
+    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 56px);
+      width:54%;height:calc(58% * var(--slot-scale));
       pointer-events:none;transition:filter .35s,transform .35s;transform-origin:50% 100%}
     @media (max-width:639px){
       /* demo：手機超過3人再乘0.82 */
@@ -607,31 +606,29 @@
       .play-scene[data-count="5"]{--slot-scale:.6232}
     }
     @media (min-width:640px){
-      .play-portrait{width:34%;height:calc(48% * var(--slot-scale) + 3.5rem)}
+      .play-portrait{width:34%;height:calc(60% * var(--slot-scale))}
     }
     @media (min-width:1024px){
-      .play-portrait{width:28%;height:calc(52% * var(--slot-scale) + 3.5rem)}
+      .play-portrait{width:28%;height:calc(62% * var(--slot-scale))}
     }
-    .play-portrait.is-speaker .play-portrait-frame img{transform:scale(1.04);transform-origin:50% 0}
     .play-portrait-frame{position:absolute;inset:0;overflow:hidden;
-      -webkit-mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
-      -webkit-mask-composite:source-in;
-      mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
+      -webkit-mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
+      mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       mask-composite:intersect}
-    .play-portrait-frame img{position:absolute;max-width:none;display:block;width:100%;height:185%;object-fit:cover;object-position:top;transition:transform .35s}
-    .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.5rem + 34px);
+    .play-portrait-frame img{position:absolute;max-width:none;display:block;width:100%;height:100%;object-fit:contain;object-position:top center}
+    .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;
       width:56px;height:80px;display:flex;align-items:center;justify-content:center;
       writing-mode:vertical-rl;letter-spacing:.35em;font-family:'Ma Shan Zheng',cursive;font-size:20px;color:#f5d782;
       background:linear-gradient(180deg,rgba(16,56,46,.88),rgba(10,12,14,.92));border:2px solid rgba(230,190,90,.65);border-radius:12px;
       box-shadow:0 10px 28px rgba(0,0,0,.5)}
-    .play-avatar-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.5rem + 34px);
+    .play-avatar-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;
       width:80px;height:80px;border-radius:50%;object-fit:cover;border:2px solid rgba(230,190,90,.65);
       box-shadow:0 10px 28px rgba(0,0,0,.5)}
     @media (min-width:640px){
       .play-seal-plate{width:64px;height:96px}
       .play-avatar-plate{width:96px;height:96px}
     }
-    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.5rem + 10px);white-space:nowrap;z-index:2;
+    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2;
       background:rgba(0,0,0,.62);border:1px solid rgba(230,190,90,.5);color:#f5d782;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
     .play-grid-board{position:relative;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(10,1fr);
       aspect-ratio:14/10;background:linear-gradient(180deg,#12211d,#0a0c0e);border:1px solid rgba(201,158,54,.4);border-radius:12px;overflow:hidden}
@@ -5017,8 +5014,8 @@ if (!matchedClass) {
         '<div class="text-sm text-parchment-100 whitespace-pre-wrap">' + escapeHtml(m.text || '') + '</div></div>'
       ).join('');
     }
-    // 量度立繪人物範圍（透明圖 alpha 包圍盒），將全身圖放大裁成大半身、半身圖保持原比例放大，
-    // 五個位共用同一框高、同一視覺大小；原圖不改，只改顯示裁切。
+    // 量度立繪人物範圍（透明圖 alpha 包圍盒），人物原大小顯示、五個位同一視覺大小；
+    // 放低3cm：框底沉入對話框頂後56px，腿腳俾對話框遮住。原圖不改。
     function playFigureBounds(img) {
       try {
         const W = 120, H = Math.max(1, Math.round(120 * img.naturalHeight / img.naturalWidth));
@@ -5044,26 +5041,9 @@ if (!matchedClass) {
       const aspect = img.naturalWidth / img.naturalHeight; // 闊/高
       const b = playFigureBounds(img) || { x0: 0, x1: 1, y0: 0, y1: 1, opaqueFrac: 1 };
       const figH = Math.max(0.2, b.y1 - b.y0);
-      const cutout = b.opaqueFrac < 0.92;
-      // 全身圖：透明去底且人物佔滿全高、圖身偏高；或不透明但極高（全身相）
-      const fullBody = (cutout && figH > 0.72 && aspect < 0.92) || (!cutout && aspect < 0.58);
-      // demo 大半身框入圖法：全身圖量度後放大只露腰以上，人物頂對齊框頂；
-      // 半身圖原大 cover 頂部對齊。原圖不改，只改顯示裁切。
-      let imgH;
-      if (fullBody && cutout) {
-        // 透明全身圖：人物高放大至約1.9倍框高（zoom上限4.5倍）
-        imgH = Math.min(fh * 4.5, fh * 1.9 / figH);
-      } else if (fullBody) {
-        // 不透明全身圖：直圖zoom1.9、方圖1.55、闊圖1.3
-        const zoom = aspect >= 1.15 ? 1.3 : (aspect >= 0.8 ? 1.55 : 1.9);
-        imgH = Math.max(fh * zoom, fw / aspect);
-      } else if (cutout) {
-        // 已是半身去底圖：人物高約1.05倍框高，唔裁到得個頭
-        imgH = Math.min(fh * 4.5, fh * 1.05 / figH);
-      } else {
-        // 不透明半身相：zoom1，cover填框、頂部對齊
-        imgH = Math.max(fh, fw / aspect);
-      }
+      // 截圖大小：人物原大小，人物高 = 框高（唔放大裁腰）；太闊就按框闊收細
+      let imgH = fh / figH;
+      if (imgH * aspect > fw * 1.15) imgH = fw * 1.15 / aspect;
       const imgW = imgH * aspect;
       const figCx = (b.x0 + b.x1) / 2;
       img.style.objectFit = 'fill';
@@ -5176,10 +5156,10 @@ if (!matchedClass) {
           const isSpeaker = speakerId !== null && String(cid) === speakerId;
           const dim = !isSpeaker;
           const left = positions[i] !== undefined ? positions[i] : 50;
-          // demo：多人時第2、4位係後排，框底為原點放大1.08；講者靠前、圖片放大1.04（CSS）
+          // 多人時第2、4位係後排（只分前後層次，大小一致）；講者靠前光亮
           const backRow = stage.length > 2 && i % 2 === 1;
           const z = isSpeaker ? 30 : (backRow ? 8 : 10);
-          h += '<div class="play-portrait' + (isSpeaker ? ' is-speaker' : '') + '" style="left:' + left + '%;z-index:' + z + ';filter:brightness(' + (dim ? 0.5 : 1.05) + ');transform:translateX(-50%) scale(' + (backRow ? 1.08 : 1) + ')">';
+          h += '<div class="play-portrait' + (isSpeaker ? ' is-speaker' : '') + '" style="left:' + left + '%;z-index:' + z + ';filter:brightness(' + (dim ? 0.5 : 1.05) + ');transform:translateX(-50%)">';
           if (img) h += '<div class="play-portrait-frame"><img data-play-fit src="' + escapeHtml(img) + '" alt="' + escapeHtml(name) + '" /></div>';
           else if (avatar) h += '<img class="play-avatar-plate" src="' + escapeHtml(avatar) + '" alt="' + escapeHtml(name) + '" />';
           else h += '<div class="play-seal-plate">' + escapeHtml(name) + '</div>';

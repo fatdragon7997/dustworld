@@ -4150,6 +4150,12 @@ if (!matchedClass) {
     let playNpcName = '';
     let playTokens = {};
     let playError = '';
+    let playPendingSends = []; // optimistic messages awaiting server confirm
+    let playSocket = null;
+    let playSocketRoomId = null;
+    let playSocketRetry = 0;
+    let playSocketTimer = null;
+    let playPingTimer = null;
 
     function playCharById(id) { return roster.find(c => String(c.id) === String(id)) || null; }
     function playMemberList(room) {
@@ -4238,9 +4244,106 @@ if (!matchedClass) {
     function stopPlayPolling() {
       if (playPollTimer) { clearInterval(playPollTimer); playPollTimer = null; }
     }
+    // Realtime socket is the primary channel; polling is only a fallback
+    // (3s while the socket is down, 15s safety net while it is live).
     function startPlayPolling() {
       stopPlayPolling();
-      playPollTimer = setInterval(() => { if (!document.hidden && playRoom) refreshPlayScene(false); }, 3000);
+      let tick = 0;
+      playPollTimer = setInterval(() => {
+        if (document.hidden || !playRoom) return;
+        tick += 1;
+        const socketLive = playSocket && playSocket.readyState === WebSocket.OPEN;
+        if (!socketLive || tick % 5 === 0) refreshPlayScene(false);
+      }, 3000);
+    }
+    function playApplyPending() {
+      if (!playRoom) return;
+      playPendingSends
+        .filter(p => String(p.roomId) === String(playRoom.id))
+        .forEach(p => {
+          if (!playMessages.some(m => String(m.id) === String(p.tempId))) playMessages.push(p.message);
+        });
+    }
+    function playApplyIncomingMessage(msg) {
+      if (!msg || !playRoom) return;
+      if (playMessages.some(m => String(m.id) === String(msg.id))) return;
+      // Sender also receives the broadcast: swap the optimistic copy for the
+      // stored one instead of showing the message twice.
+      const pIdx = playPendingSends.findIndex(p =>
+        String(p.roomId) === String(playRoom.id) &&
+        p.message.text === msg.text &&
+        p.message.speakerType === msg.speakerType &&
+        String(p.message.characterId || '') === String(msg.characterId || ''));
+      if (pIdx >= 0) {
+        const tempId = playPendingSends[pIdx].tempId;
+        playPendingSends.splice(pIdx, 1);
+        const idx = playMessages.findIndex(m => String(m.id) === String(tempId));
+        if (idx >= 0) playMessages[idx] = msg; else playMessages.push(msg);
+      } else {
+        playMessages.push(msg);
+      }
+      playLastSnapshot = '';
+      renderPlay(true);
+    }
+    function disconnectPlaySocket() {
+      if (playSocketTimer) { clearTimeout(playSocketTimer); playSocketTimer = null; }
+      if (playPingTimer) { clearInterval(playPingTimer); playPingTimer = null; }
+      if (playSocket) {
+        const ws = playSocket;
+        playSocket = null; playSocketRoomId = null;
+        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+        try { ws.close(); } catch (e) {}
+      }
+    }
+    function connectPlaySocket() {
+      if (!playRoom || !currentPlayerName) return;
+      if (playSocket && String(playSocketRoomId) === String(playRoom.id) &&
+          (playSocket.readyState === WebSocket.OPEN || playSocket.readyState === WebSocket.CONNECTING)) return;
+      disconnectPlaySocket();
+      const roomId = playRoom.id;
+      let url = CLOUD_API_BASE.replace(/^http/, 'ws') +
+        '/api/dustworld/rooms/' + encodeURIComponent(roomId) +
+        '/socket?name=' + encodeURIComponent(currentPlayerName);
+      if (isHostName(currentPlayerName) && hostToken) url += '&token=' + encodeURIComponent(hostToken);
+      let ws;
+      try { ws = new WebSocket(url); } catch (e) { return; }
+      playSocket = ws; playSocketRoomId = roomId;
+      ws.onopen = () => {
+        playSocketRetry = 0;
+        refreshPlayScene(false); // fill any gap while disconnected
+        if (playPingTimer) clearInterval(playPingTimer);
+        playPingTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) { try { ws.send('ping'); } catch (e) {} }
+        }, 25000);
+      };
+      ws.onmessage = (event) => {
+        if (event.data === 'pong') return;
+        let payload = null;
+        try { payload = JSON.parse(event.data); } catch (e) { return; }
+        if (!playRoom || String(playRoom.id) !== String(roomId)) return;
+        if (payload.type === 'message') playApplyIncomingMessage(payload.message);
+        else if (payload.type === 'scene' && payload.scene) {
+          playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [] }, payload.scene);
+          playLastSnapshot = '';
+          renderPlay(true);
+        } else if (payload.type === 'room') {
+          playLastSnapshot = '';
+          refreshPlayScene(false);
+        } else if (payload.type === 'room-deleted') {
+          showToast('聊天室已被刪除');
+          leavePlayRoom();
+        }
+      };
+      ws.onclose = () => {
+        if (playPingTimer) { clearInterval(playPingTimer); playPingTimer = null; }
+        if (playSocket === ws) { playSocket = null; playSocketRoomId = null; }
+        if (playRoom && String(playRoom.id) === String(roomId)) {
+          playSocketRetry = Math.min(playSocketRetry + 1, 5);
+          const delay = Math.min(1000 * Math.pow(2, playSocketRetry - 1), 15000);
+          playSocketTimer = setTimeout(connectPlaySocket, delay);
+        }
+      };
+      ws.onerror = () => { try { ws.close(); } catch (e) {} };
     }
     async function loadPlayRooms() {
       const root = document.getElementById('play-root');
@@ -4263,6 +4366,7 @@ if (!matchedClass) {
         if (body.room) playRoom = body.room;
         if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [] }, body.scene);
         playMessages = Array.isArray(body.messages) ? body.messages : [];
+        playApplyPending(); // optimistic sends survive a poll refresh
         playError = '';
         renderPlay(true);
       } catch (e) {
@@ -4277,10 +4381,12 @@ if (!matchedClass) {
       playTokens = {};
       renderPlay();
       await refreshPlayScene(true);
+      connectPlaySocket();
       startPlayPolling();
     };
     window.leavePlayRoom = function() {
       stopPlayPolling();
+      disconnectPlaySocket();
       playRoom = null; playMode = 'list'; playMessages = [];
       loadPlayRooms();
     };
@@ -4330,6 +4436,46 @@ if (!matchedClass) {
         loadPlayRooms();
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
     };
+    // Optimistic send: the message appears and the input clears immediately;
+    // the stored message (POST response or socket broadcast, whichever lands
+    // first) replaces the optimistic copy by id/text match, never duplicates.
+    async function postPlayMessageOptimistic(speaker, text, label) {
+      const roomId = playRoom.id;
+      const tempId = 'pending-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+      const optimistic = {
+        id: tempId, speakerType: speaker.speakerType, speakerName: speaker.speakerName,
+        characterId: speaker.characterId, text, createdAt: Date.now(), pending: true,
+      };
+      playPendingSends.push({ tempId, roomId, message: optimistic });
+      playMessages.push(optimistic);
+      renderPlay(true);
+      try {
+        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/messages', 'POST',
+          { speakerType: speaker.speakerType, speakerName: speaker.speakerName, characterId: speaker.characterId, text }, label);
+        playPendingSends = playPendingSends.filter(p => p.tempId !== tempId);
+        if (playRoom && String(playRoom.id) === String(roomId)) {
+          const idx = playMessages.findIndex(m => String(m.id) === tempId);
+          if (body.message && playMessages.some(m => String(m.id) === String(body.message.id))) {
+            if (idx >= 0) playMessages.splice(idx, 1); // broadcast already landed it
+          } else if (body.message && idx >= 0) {
+            playMessages[idx] = body.message;
+          } else if (body.message) {
+            playMessages.push(body.message);
+          } else if (idx >= 0) {
+            playMessages.splice(idx, 1);
+          }
+          playLastSnapshot = '';
+          renderPlay(true);
+        }
+      } catch (e) {
+        playPendingSends = playPendingSends.filter(p => p.tempId !== tempId);
+        if (playRoom && String(playRoom.id) === String(roomId)) {
+          playMessages = playMessages.filter(m => String(m.id) !== tempId);
+          renderPlay(true);
+        }
+        throw e;
+      }
+    }
     window.sendPlayMessage = async function() {
       if (!playRoom) return;
       const input = document.getElementById('play-input');
@@ -4337,13 +4483,14 @@ if (!matchedClass) {
       if (!text) return;
       const speaker = playCurrentSpeaker(playRoom);
       if (!speaker) { showToast('你未有已加入此房的角色，無法發言'); return; }
+      if (input) input.value = '';
       try {
-        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(playRoom.id) + '/messages', 'POST',
-          { speakerType: speaker.speakerType, speakerName: speaker.speakerName, characterId: speaker.characterId, text }, '發言');
-        if (input) input.value = '';
-        if (body.message) { playMessages.push(body.message); playLastSnapshot = ''; renderPlay(true); }
-        refreshPlayScene(false);
-      } catch (e) { showToast(escapeHtml(e.message || String(e))); }
+        await postPlayMessageOptimistic(speaker, text, '發言');
+      } catch (e) {
+        const cur = document.getElementById('play-input');
+        if (cur && !cur.value) cur.value = text; // give the text back
+        showToast(escapeHtml(e.message || String(e)));
+      }
     };
     window.playDice = async function(sides) {
       const r = rollDiceExpression('1d' + sides);
@@ -4351,9 +4498,7 @@ if (!matchedClass) {
       const speaker = playRoom ? playCurrentSpeaker(playRoom) : null;
       if (!playRoom || !speaker) { showToast(text); return; }
       try {
-        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(playRoom.id) + '/messages', 'POST',
-          { speakerType: speaker.speakerType, speakerName: speaker.speakerName, characterId: speaker.characterId, text }, '擲骰');
-        if (body.message) { playMessages.push(body.message); renderPlay(true); }
+        await postPlayMessageOptimistic(speaker, text, '擲骰');
       } catch (e) { showToast(text); }
     };
     window.savePlaySceneEditor = async function() {
@@ -4437,6 +4582,7 @@ if (!matchedClass) {
         (m.speakerType === 'narration' ? 'text-parchment-300/70 italic' : 'text-gold-300') + '">' +
         escapeHtml(m.speakerName || (m.speakerType === 'narration' ? '旁白' : '角色')) + '</span>' +
         '<span class="text-[11px] text-parchment-300/50 ml-2">' + escapeHtml(playTimeText(m.createdAt)) + '</span>' +
+        (m.pending ? '<span class="text-[11px] text-jade-300/80 ml-2">發送中…</span>' : '') +
         '<div class="text-sm text-parchment-100 whitespace-pre-wrap">' + escapeHtml(m.text || '') + '</div></div>'
       ).join('');
     }

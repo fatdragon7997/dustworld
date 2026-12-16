@@ -590,16 +590,24 @@
 
 
     /* 名牌 / 跑團 */
-    .play-portrait{position:absolute;bottom:96px;width:clamp(150px,23vw,270px);height:min(66%,560px);pointer-events:none;transition:filter .35s,transform .35s}
-    .play-portrait img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block;
-      -webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent 99%),linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);
+    /* 場景立繪：五個位共用同一框高，大半身（腰上）；框底沉入對話框後面約 3.5rem，
+       人物由 fitPlayPortraits 量度人物範圍後放大裁切，唔再成身塞入格 */
+    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 56px);
+      width:clamp(160px,26vw,340px);height:min(80%,610px);pointer-events:none;transition:filter .35s,transform .35s}
+    .play-scene[data-count="4"] .play-portrait{width:clamp(150px,23vw,300px);height:min(76%,570px)}
+    .play-scene[data-count="5"] .play-portrait{width:clamp(140px,21vw,270px);height:min(72%,540px)}
+    .play-portrait-frame{position:absolute;inset:0;overflow:hidden;
+      -webkit-mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       -webkit-mask-composite:source-in;
-      mask-image:linear-gradient(to bottom,#000 80%,transparent 99%),linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);
+      mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       mask-composite:intersect}
-    .play-seal-plate{width:62%;height:72%;margin:8% auto 0;display:flex;align-items:center;justify-content:center;
-      writing-mode:vertical-rl;letter-spacing:.35em;font-family:'Ma Shan Zheng',cursive;font-size:30px;color:#f5d782;
-      background:linear-gradient(180deg,rgba(16,56,46,.88),rgba(10,12,14,.92));border:2px solid rgba(230,190,90,.65);border-radius:12px}
-    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;white-space:nowrap;
+    .play-portrait-frame img{position:absolute;max-width:none;display:block}
+    .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;
+      width:min(46%,150px);height:62%;display:flex;align-items:center;justify-content:center;
+      writing-mode:vertical-rl;letter-spacing:.35em;font-family:'Ma Shan Zheng',cursive;font-size:32px;color:#f5d782;
+      background:linear-gradient(180deg,rgba(16,56,46,.88),rgba(10,12,14,.92));border:2px solid rgba(230,190,90,.65);border-radius:12px;
+      box-shadow:0 10px 28px rgba(0,0,0,.5)}
+    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2;
       background:rgba(0,0,0,.62);border:1px solid rgba(230,190,90,.5);color:#f5d782;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
     .play-grid-board{position:relative;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(10,1fr);
       aspect-ratio:14/10;background:linear-gradient(180deg,#12211d,#0a0c0e);border:1px solid rgba(201,158,54,.4);border-radius:12px;overflow:hidden}
@@ -4946,6 +4954,81 @@ if (!matchedClass) {
         '<div class="text-sm text-parchment-100 whitespace-pre-wrap">' + escapeHtml(m.text || '') + '</div></div>'
       ).join('');
     }
+    // 量度立繪人物範圍（透明圖 alpha 包圍盒），將全身圖放大裁成大半身、半身圖保持原比例放大，
+    // 五個位共用同一框高、同一視覺大小；原圖不改，只改顯示裁切。
+    function playFigureBounds(img) {
+      try {
+        const W = 120, H = Math.max(1, Math.round(120 * img.naturalHeight / img.naturalWidth));
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, W, H);
+        const d = ctx.getImageData(0, 0, W, H).data;
+        let x0 = W, x1 = -1, y0 = H, y1 = -1, opaque = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const a = d[(y * W + x) * 4 + 3];
+          if (a > 200) opaque++;
+          if (a > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) return null;
+        return { x0: x0 / W, x1: (x1 + 1) / W, y0: y0 / H, y1: (y1 + 1) / H, opaqueFrac: opaque / (W * H) };
+      } catch (e) { return null; }
+    }
+    function fitPlayPortraitImg(img) {
+      const frame = img.parentElement;
+      if (!frame || !img.naturalWidth) return;
+      const fw = frame.clientWidth, fh = frame.clientHeight;
+      if (!fw || !fh) return;
+      const aspect = img.naturalWidth / img.naturalHeight; // 闊/高
+      const b = playFigureBounds(img) || { x0: 0, x1: 1, y0: 0, y1: 1, opaqueFrac: 1 };
+      const figH = Math.max(0.2, b.y1 - b.y0);
+      const cutout = b.opaqueFrac < 0.92;
+      // 全身圖：透明去底且人物佔滿全高、圖身偏高；或不透明但極高（全身相）
+      const fullBody = (cutout && figH > 0.72 && aspect < 0.92) || (!cutout && aspect < 0.58);
+      let imgH;
+      if (fullBody) {
+        // 人物頭至腰（約人物高 54%）填滿框高，其餘沉入對話框後面
+        imgH = fh / (0.54 * figH);
+        imgH = Math.max(fh * 1.55, Math.min(fh * 2.7, imgH));
+      } else if (cutout) {
+        // 已是半身去底圖：人物高填滿框，唔裁到得個頭
+        imgH = Math.min(fh * 1.7, fh * 1.04 / figH);
+      } else {
+        // 不透明半身相：cover 填框再放大少少，頂部對齊
+        imgH = Math.max(fh, fw / aspect) * 1.1;
+      }
+      const imgW = imgH * aspect;
+      const figCx = (b.x0 + b.x1) / 2;
+      img.style.height = imgH + 'px';
+      img.style.width = imgW + 'px';
+      img.style.left = (fw / 2 - figCx * imgW) + 'px';
+      img.style.top = (fh * 0.015 - b.y0 * imgH) + 'px';
+    }
+    let playDialogueObserver = null;
+    function fitPlayScene() {
+      const scene = document.querySelector('.play-scene');
+      if (!scene) return;
+      const dialogue = scene.querySelector('.play-dialogue');
+      const measure = () => {
+        if (dialogue) scene.style.setProperty('--play-dialogue-h', dialogue.offsetHeight + 'px');
+        scene.querySelectorAll('img[data-play-fit]').forEach(img => {
+          if (img.complete && img.naturalWidth) fitPlayPortraitImg(img);
+          else img.onload = () => fitPlayPortraitImg(img);
+        });
+      };
+      measure();
+      requestAnimationFrame(measure);
+      if (playDialogueObserver) playDialogueObserver.disconnect();
+      if (dialogue && typeof ResizeObserver !== 'undefined') {
+        playDialogueObserver = new ResizeObserver(() => {
+          scene.style.setProperty('--play-dialogue-h', dialogue.offsetHeight + 'px');
+        });
+        playDialogueObserver.observe(dialogue);
+      }
+      if (!window.__playFitResize) {
+        window.__playFitResize = true;
+        window.addEventListener('resize', () => fitPlayScene());
+      }
+    }
     function renderPlay(preserveInput) {
       const root = document.getElementById('play-root');
       if (!root) return;
@@ -5012,24 +5095,24 @@ if (!matchedClass) {
         const stage = playStageIds();
         const speakerId = playLatestSpeakerId();
         const positions = [10, 30, 50, 70, 90];
-        h += '<div class="play-scene relative rounded-2xl overflow-hidden border border-gold-500/30" style="height:min(72dvh,720px);min-height:520px;background:radial-gradient(ellipse at 50% 30%,#1d3a34,#0a0c0e 75%)">';
+        h += '<div class="play-scene relative rounded-2xl overflow-hidden border border-gold-500/30" data-count="' + stage.length + '" style="height:min(72dvh,720px);min-height:520px;background:radial-gradient(ellipse at 50% 30%,#1d3a34,#0a0c0e 75%)">';
         if (playScene.background) h += '<img src="' + escapeHtml(playScene.background) + '" alt="" class="absolute inset-0 w-full h-full object-cover" />';
         else if (typeof DW_IMG !== 'undefined' && DW_IMG['hall-desktop']) h += '<img src="' + DW_IMG['hall-desktop'] + '" alt="" class="absolute inset-0 w-full h-full object-cover opacity-70" />';
         stage.forEach((cid, i) => {
           const c = playCharById(cid);
           const m = playMemberList(playRoom).find(x => String(x.id) === String(cid));
           const name = (c && c.name) || (m && m.name) || '角色';
-          const img = c && (c.fullBody || c.avatar);
+          const img = c && (c.fullBody || (c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : null));
           const isSpeaker = speakerId !== null && String(cid) === speakerId;
           const dim = !isSpeaker;
           const left = positions[i] !== undefined ? positions[i] : 50;
           const z = isSpeaker ? 30 : (i % 2 ? 12 : 10);
           h += '<div class="play-portrait" style="left:' + left + '%;z-index:' + z + ';filter:brightness(' + (dim ? 0.5 : 1.05) + ');transform:translateX(-50%) scale(' + (isSpeaker ? 1.04 : 0.97) + ')">';
-          if (img) h += '<img src="' + escapeHtml(img) + '" alt="' + escapeHtml(name) + '" />';
+          if (img) h += '<div class="play-portrait-frame"><img data-play-fit src="' + escapeHtml(img) + '" alt="' + escapeHtml(name) + '" /></div>';
           else h += '<div class="play-seal-plate">' + escapeHtml(name) + '</div>';
           h += '<div class="play-portrait-name">' + escapeHtml(name) + '</div></div>';
         });
-        h += '<div class="absolute inset-x-0 bottom-0 z-40 bg-black/78 backdrop-blur-md border-t border-gold-500/35 px-4 sm:px-6 py-4" style="background:rgba(0,0,0,.78)">' +
+        h += '<div class="play-dialogue absolute inset-x-0 bottom-0 z-40 bg-black/78 backdrop-blur-md border-t border-gold-500/35 px-4 sm:px-6 py-4" style="background:rgba(0,0,0,.78)">' +
           '<div class="flex items-start justify-between gap-3"><div class="min-w-0">' +
           '<div class="font-bold text-gold-300">' + escapeHtml(latest ? (latest.speakerName || (latest.speakerType === 'narration' ? '旁白' : '角色')) : '旁白') + '</div>' +
           '<div class="text-base sm:text-lg text-parchment-100 whitespace-pre-wrap leading-relaxed">' + escapeHtml(latest ? (latest.text || '') : '對白尚未開始。') + '</div></div>' +
@@ -5075,6 +5158,7 @@ if (!matchedClass) {
         h += '</div></div></div>';
       }
       root.innerHTML = h;
+      fitPlayScene();
       if (preserveInput) {
         const input = document.getElementById('play-input');
         if (input) { input.value = savedInput; if (savedFocus) input.focus(); }

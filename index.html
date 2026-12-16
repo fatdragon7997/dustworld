@@ -801,6 +801,11 @@
       box-shadow: 0 8px 24px rgba(0,0,0,.55); max-width: calc(100vw - 24px);
     }
     #roll-from-card-banner.open { display: flex; }
+    #roll-card-modal { position:fixed; inset:0; z-index:75; display:none; background:rgba(3,5,6,.78); backdrop-filter:blur(3px); padding:12px; }
+    #roll-card-modal.open { display:block; }
+    #roll-card-modal-box { max-width:1180px; height:100%; margin:0 auto; overflow-y:auto; border:1px solid rgba(201,158,54,.55); border-radius:18px; background:#0d1013; padding:14px; box-shadow:0 24px 70px rgba(0,0,0,.7); }
+    #roll-card-picker { position:fixed; inset:0; z-index:76; display:none; align-items:center; justify-content:center; background:rgba(3,5,6,.72); padding:16px; }
+    #roll-card-picker.open { display:flex; }
   </style>
 </head>
 <body class="antialiased selection:bg-jade-600 selection:text-white pb-16">
@@ -1592,6 +1597,22 @@
       <button onclick="toggleDiceLog()" class="text-parchment-300 hover:text-white text-base leading-none"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="dice-log-list" class="overflow-y-auto px-4 py-2 text-sm"></div>
+  </div>
+  <div id="roll-card-modal" role="dialog" aria-modal="true" aria-label="從角色卡擲骰">
+    <div id="roll-card-modal-box">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <span id="roll-card-modal-title" class="font-calligraphy text-xl text-gold-300">角色卡</span>
+        <button onclick="cancelRollFromCard()" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/40 text-parchment-200 text-sm font-bold">關閉</button>
+      </div>
+      <div id="roll-card-modal-slot"></div>
+    </div>
+  </div>
+  <div id="roll-card-picker" role="dialog" aria-modal="true" aria-label="選擇角色卡">
+    <div class="dao-card rounded-2xl p-4 w-full max-w-sm space-y-2">
+      <div class="font-bold text-gold-300">選擇角色卡</div>
+      <div id="roll-card-picker-list" class="space-y-2"></div>
+      <button onclick="closeRollCardPicker()" class="w-full px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>
+    </div>
   </div>
   <div id="roll-from-card-banner"><span id="roll-from-card-text"></span><button onclick="cancelRollFromCard()" class="px-2.5 py-0.5 rounded-full bg-ink-800 border border-gold-500/40 text-parchment-200 text-xs font-bold">取消</button></div>
 
@@ -2416,7 +2437,7 @@
         if (window.dwRenderLibrary) dwRenderLibrary();
       } else if (tab === 'play') {
         if (playRoom) { renderPlay(true); refreshPlayScene(false); startPlayPolling(); }
-        else loadPlayRooms();
+        else { loadPlayRooms(); startPlayPolling(); }
       }
     };
 
@@ -2610,6 +2631,7 @@
     };
 
     window.backToRosterLibrary = function() {
+      if (window.__rollCardModalOpen) { cancelRollFromCard(); return; }
       activeCharacterId = null;
       document.getElementById('single-sheet-main').classList.add('hidden');
       document.getElementById('roster-library-view').classList.remove('hidden');
@@ -4393,41 +4415,85 @@ if (!matchedClass) {
       if (idx >= 0) diceLogEntries[idx] = roll; else diceLogEntries.unshift(roll);
       renderDiceLog();
     }
-    window.openRollFromCard = function() {
-      if (!playRoom) return;
-      const speaker = playCurrentSpeaker(playRoom);
-      let charId = null;
-      if (speaker && speaker.characterId) {
-        const c = playCharById(speaker.characterId);
-        const owner = ((c && c.ownerPlayer) || '').trim().toLowerCase();
-        if (isGMUser() || owner === String(currentPlayerName || '').trim().toLowerCase()) charId = speaker.characterId;
-      }
-      if (!charId) {
-        const own = playOwnMembers(playRoom);
-        if (own.length) charId = own[0].id;
-      }
-      if (!charId || !playCharById(charId)) { showToast('你未有已加入此房的角色，無法從角色卡擲骰'); return; }
+    // 從角色卡擲骰（跟 Muse 版）：喺場景上面彈視窗開自己角色卡，
+    // 唔跳去角色庫；旁白身份或多位候選時先揀卡；擲完自動關窗。
+    function rollCardCandidates() {
+      if (!playRoom) return [];
+      const members = playMemberList(playRoom);
+      if (isGMUser()) return members;
+      const me = String(currentPlayerName || '').trim().toLowerCase();
+      return members.filter(m => {
+        const c = playCharById(m.id);
+        return String((c && c.ownerPlayer) || m.ownerPlayer || '').trim().toLowerCase() === me;
+      });
+    }
+    window.closeRollCardPicker = function() {
+      document.getElementById('roll-card-picker').classList.remove('open');
+    };
+    window.pickRollCard = function(charId) {
+      closeRollCardPicker();
+      openRollCardModal(charId);
+    };
+    function openRollCardModal(charId) {
       const char = playCharById(charId);
+      if (!char || !playRoom) { showToast('你未有已加入此場景的角色，無法從角色卡擲骰'); return; }
       rollFromCard = {
         roomId: playRoom.id, characterId: charId,
         speaker: { speakerType: 'character', speakerName: char.name, characterId: charId },
       };
+      const sheet = document.getElementById('single-sheet-main');
+      const slot = document.getElementById('roll-card-modal-slot');
+      if (!window.__rollCardModalOpen) {
+        window.__sheetHomeParent = sheet.parentNode;
+        window.__sheetHomeNext = sheet.nextSibling;
+        slot.appendChild(sheet);
+      }
+      window.__rollCardModalOpen = true;
+      document.getElementById('roll-card-modal-title').textContent = char.name + '・角色卡';
+      document.getElementById('roll-card-modal').classList.add('open');
       document.getElementById('roll-from-card-text').textContent =
-        '從聊天室擲骰：' + char.name + '（擲完自動返回聊天室）';
+        '從場景擲骰：' + char.name + '（擲完自動返回場景）';
       document.getElementById('roll-from-card-banner').classList.add('open');
-      switchMainTab('roster');
       openCharacterSheet(charId);
+      document.getElementById('roll-card-modal-box').scrollTop = 0;
+    }
+    function closeRollCardModal() {
+      const sheet = document.getElementById('single-sheet-main');
+      document.getElementById('roll-card-modal').classList.remove('open');
+      document.getElementById('roll-from-card-banner').classList.remove('open');
+      if (window.__rollCardModalOpen && window.__sheetHomeParent) {
+        if (window.__sheetHomeNext) window.__sheetHomeParent.insertBefore(sheet, window.__sheetHomeNext);
+        else window.__sheetHomeParent.appendChild(sheet);
+      }
+      window.__rollCardModalOpen = false;
+      sheet.classList.add('hidden');
+      activeCharacterId = null;
+    }
+    window.openRollFromCard = function() {
+      if (!playRoom || playCatchup) return;
+      const candidates = rollCardCandidates();
+      if (!candidates.length) { showToast('你未有已加入此場景的角色，無法從角色卡擲骰'); return; }
+      const speaker = playCurrentSpeaker(playRoom);
+      let target = null;
+      if (speaker && speaker.characterId) {
+        target = candidates.find(m => String(m.id) === String(speaker.characterId)) || null;
+      }
+      if (!target && candidates.length === 1) target = candidates[0];
+      if (target) { openRollCardModal(target.id); return; }
+      document.getElementById('roll-card-picker-list').innerHTML = candidates.map(m =>
+        '<button onclick="pickRollCard(\'' + escapeHtml(m.id) + '\')" class="w-full px-4 py-2.5 rounded-lg bg-ink-800 border border-gold-500/40 text-parchment-100 text-sm font-bold text-left hover:border-gold-400">' +
+        escapeHtml(m.name) + '</button>').join('');
+      document.getElementById('roll-card-picker').classList.add('open');
     };
     window.cancelRollFromCard = function() {
       rollFromCard = null;
-      document.getElementById('roll-from-card-banner').classList.remove('open');
-      switchMainTab('play');
+      closeRollCardPicker();
+      closeRollCardModal();
     };
     function finishRollFromCard(entry) {
       const ctx = rollFromCard;
       rollFromCard = null;
-      document.getElementById('roll-from-card-banner').classList.remove('open');
-      switchMainTab('play');
+      closeRollCardModal();
       const text = '擲骰・' + (entry.characterName || ctx.speaker.speakerName) +
         '｜' + entry.label + '：' + entry.total +
         (entry.detail ? '（' + entry.detail + '）' : '');
@@ -4607,7 +4673,7 @@ if (!matchedClass) {
     // --- 跑團：聊天室列表 / 場景小說模式 / 格仔地圖 ---
     let playRooms = [];
     let playRoom = null;
-    let playScene = { background: '', stageCharacterIds: [], lockedCharacterIds: [] };
+    let playScene = { background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] };
     let playMessages = [];
     let playMode = 'list'; // list | scene | grid
     let playPollTimer = null;
@@ -4635,6 +4701,11 @@ if (!matchedClass) {
     let playHistoryPinned = true;
     let playHistoryJustOpened = false;
     let playRoomsLoading = false;
+    let playListPollTimer = null;
+    let playDisplayIndex = -1; // 顯示緊第幾句；-1 未定
+    let playCatchup = false;
+    let playProgressDecided = false;
+    let playProgressSavingFor = '';
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
     function playIsDiceMsg(m) {
@@ -4653,7 +4724,7 @@ if (!matchedClass) {
     }
     function completePlayTypewriter() {
       stopPlayTypewriter();
-      const latest = playMessages.length ? playMessages[playMessages.length - 1] : null;
+      const latest = playDisplayedMessage();
       if (latest) {
         playTypeKey = playMsgKey(latest);
         playTypeShown = (latest.text || '').length;
@@ -4710,6 +4781,86 @@ if (!matchedClass) {
       if (typeof lm === 'string') return lm;
       return ((lm.speakerName ? lm.speakerName + '：' : '') + (lm.text || '')) || '尚無對白，撳入場景開場。';
     }
+    // 場景列表「新對白」標記（跟 Muse 版）：本機記低見過嘅最新對白
+    // 簽名；首次開列表現有對白當已睇，之後最新對白變咗就標新，
+    // 撳入場景後消失。閱讀進度本身存伺服器，唔受呢度影響。
+    function playListSeenMap() {
+      try { return JSON.parse(localStorage.getItem('xianxia_scene_list_seen_v1') || '{}') || {}; }
+      catch (e) { return {}; }
+    }
+    function playRoomSignature(room) {
+      const lm = room && room.lastMessage;
+      if (!lm) return '';
+      return String(lm.id || '') + '|' + (lm.speakerName || '') + '|' + (lm.text || '');
+    }
+    function playRoomHasNewLine(room) {
+      const sig = playRoomSignature(room);
+      if (!sig) return false;
+      const seen = playListSeenMap();
+      const key = String(currentPlayerName || '').toLowerCase() + '|' + room.id;
+      return key in seen && seen[key] !== sig;
+    }
+    function playMarkListSeen(room) {
+      if (!room) return;
+      const seen = playListSeenMap();
+      seen[String(currentPlayerName || '').toLowerCase() + '|' + room.id] = playRoomSignature(room);
+      try { localStorage.setItem('xianxia_scene_list_seen_v1', JSON.stringify(seen)); } catch (e) {}
+    }
+    function playInitListSeen(rooms) {
+      const seen = playListSeenMap();
+      let changed = false;
+      (rooms || []).forEach(room => {
+        const key = String(currentPlayerName || '').toLowerCase() + '|' + room.id;
+        if (!(key in seen)) { seen[key] = playRoomSignature(room); changed = true; }
+      });
+      if (changed) {
+        try { localStorage.setItem('xianxia_scene_list_seen_v1', JSON.stringify(seen)); } catch (e) {}
+      }
+    }
+    // 閱讀進度存伺服器（逐人逐場景，跟住玩家走）
+    function playSaveProgress(messageId) {
+      if (!playRoom || !messageId || String(messageId).startsWith('pending-')) return;
+      const key = playRoom.id + '|' + messageId;
+      if (playProgressSavingFor === key) return;
+      playProgressSavingFor = key;
+      cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(playRoom.id) + '/progress',
+        'POST', { lastSeenMessageId: messageId }, '閱讀進度').catch(() => {});
+    }
+    function playDisplayedMessage() {
+      if (!playMessages.length) return null;
+      const idx = playDisplayIndex >= 0
+        ? Math.min(playDisplayIndex, playMessages.length - 1)
+        : playMessages.length - 1;
+      return playMessages[idx] || null;
+    }
+    function playVisibleMessages() {
+      if (!playMessages.length) return [];
+      const idx = playDisplayIndex >= 0
+        ? Math.min(playDisplayIndex, playMessages.length - 1)
+        : playMessages.length - 1;
+      return playMessages.slice(0, idx + 1);
+    }
+    window.playCatchupNext = function() {
+      if (!playCatchup || !playMessages.length) return;
+      const cur = playDisplayedMessage();
+      const full = cur ? (cur.text || '') : '';
+      if (playTypeTimer && playTypeShown < full.length) { completePlayTypewriter(); return; }
+      playDisplayIndex = Math.min(playDisplayIndex + 1, playMessages.length - 1);
+      const msg = playMessages[playDisplayIndex];
+      if (msg) playSaveProgress(msg.id);
+      if (playDisplayIndex >= playMessages.length - 1) playCatchup = false;
+      // 下一句逐字出（擲骰句即刻全顯由 playDialogueDisplay 處理）
+      stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = true;
+      renderPlay(true);
+    };
+    window.playCatchupSkip = function() {
+      if (!playMessages.length) return;
+      playDisplayIndex = playMessages.length - 1;
+      playCatchup = false;
+      playSaveProgress(playMessages[playDisplayIndex].id);
+      stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = true;
+      renderPlay(true);
+    };
     // 成員頭像（跟 Muse 版）：最多5個、24px圓形、金邊、重疊6px；
     // 有頭像用相片，無頭像用角色色底＋姓名首字（「新角色」即紅底「新」）
     function playMemberAvatarsHtml(members) {
@@ -4781,37 +4932,58 @@ if (!matchedClass) {
       }
       return null;
     }
-    function playStageIds() {
+    // 五個企位（跟 Muse 版）：指定角色固定企該位永不替換；空位唔企人；
+    // 自動位按場上角色次序填，舊鎖定角色必入自動位；已顯示對白入面
+    // 不在位嘅場上角色講話時，替換最耐無講話嘅自動位入場。
+    function playStageSlots() {
+      const assignments = Array.isArray(playScene.slotAssignments)
+        ? playScene.slotAssignments : [null, null, null, null, null];
+      const cast = (playScene.stageCharacterIds || []).map(String)
+        .filter((v, i, a) => a.indexOf(v) === i);
       const locked = (playScene.lockedCharacterIds || []).map(String);
-      let stage = (playScene.stageCharacterIds || []).map(String).filter((v, i, a) => a.indexOf(v) === i).slice(0, 5);
+      const result = [null, null, null, null, null];
+      const autoIdx = [];
+      assignments.forEach((raw, i) => {
+        if (i > 4) return;
+        if (raw === '' || raw === 0 || raw === '0') return; // 空位
+        const id = raw === null || raw === undefined ? null : String(raw);
+        if (id && cast.includes(id) && !result.includes(id)) result[i] = id;
+        else autoIdx.push(i);
+      });
+      const remaining = cast.filter(id => !result.includes(id));
+      remaining.slice(0, autoIdx.length).forEach((id, k) => { result[autoIdx[k]] = id; });
+      for (const id of remaining) {
+        if (!locked.includes(id) || result.includes(id)) continue;
+        for (let k = autoIdx.length - 1; k >= 0; k--) {
+          const occ = result[autoIdx[k]];
+          if (occ && !locked.includes(occ)) { result[autoIdx[k]] = id; break; }
+        }
+      }
       const lastSpoke = {};
-      playMessages.forEach((msg, idx) => {
+      cast.forEach((id, i) => { lastSpoke[id] = -1000 + i; });
+      playVisibleMessages().forEach((msg, idx) => {
         if (msg.characterId == null) return;
         const cid = String(msg.characterId);
-        lastSpoke[cid] = idx;
-        if (!stage.includes(cid)) {
-          if (stage.length < 5) stage.push(cid);
-          else {
-            let replaceIdx = -1, oldest = Infinity;
-            stage.forEach((sid, i) => {
-              if (locked.includes(sid)) return;
-              const t = lastSpoke[sid] === undefined ? -1 : lastSpoke[sid];
-              if (t < oldest) { oldest = t; replaceIdx = i; }
-            });
-            if (replaceIdx >= 0) stage[replaceIdx] = cid;
+        if (!cast.includes(cid)) return;
+        if (!result.includes(cid)) {
+          let victim = -1, oldest = Infinity;
+          for (const slotIdx of autoIdx) {
+            const occ = result[slotIdx];
+            if (!occ || locked.includes(occ)) continue;
+            const t = lastSpoke[occ] === undefined ? -1000 : lastSpoke[occ];
+            if (t < oldest) { oldest = t; victim = slotIdx; }
           }
+          if (victim >= 0) result[victim] = cid;
         }
+        lastSpoke[cid] = idx;
       });
-      return stage;
+      return result;
     }
+    function playStageIds() { return playStageSlots().filter(Boolean); }
     function playLatestSpeakerId() {
-      for (let i = playMessages.length - 1; i >= 0; i--) {
-        const m = playMessages[i];
-        if (m.speakerType === 'narration') return null;
-        if (m.characterId != null) return String(m.characterId);
-        return null;
-      }
-      return null;
+      const m = playDisplayedMessage();
+      if (!m || m.speakerType === 'narration' || m.characterId == null) return null;
+      return String(m.characterId);
     }
     function stopPlayPolling() {
       if (playPollTimer) { clearInterval(playPollTimer); playPollTimer = null; }
@@ -4822,8 +4994,14 @@ if (!matchedClass) {
       stopPlayPolling();
       let tick = 0;
       playPollTimer = setInterval(() => {
-        if (document.hidden || !playRoom) return;
         tick += 1;
+        if (!playRoom) {
+          // 場景列表每3秒自動更新最新對白（背景分頁都照更新，返嚟即見）
+          const page = document.getElementById('page-play');
+          if (page && !page.classList.contains('hidden')) loadPlayRooms(true);
+          return;
+        }
+        if (document.hidden) return;
         const socketLive = playSocket && playSocket.readyState === WebSocket.OPEN;
         if (!socketLive || tick % 5 === 0) refreshPlayScene(false);
       }, 3000);
@@ -4855,6 +5033,15 @@ if (!matchedClass) {
         playMessages.push(msg);
       }
       playLastSnapshot = '';
+      if (!playCatchup && playProgressDecided) {
+        if (document.hidden) {
+          // 切去背景期間有新對白：停留喺離開嗰句，返嚟重溫
+          playCatchup = playDisplayIndex < playMessages.length - 1;
+        } else {
+          playDisplayIndex = playMessages.length - 1;
+          playSaveProgress(msg.id);
+        }
+      }
       renderPlay(true);
     }
     function disconnectPlaySocket() {
@@ -4896,7 +5083,7 @@ if (!matchedClass) {
         if (payload.type === 'message') playApplyIncomingMessage(payload.message);
         else if (payload.type === 'dice-roll') applyIncomingDiceRoll(payload.roll);
         else if (payload.type === 'scene' && payload.scene) {
-          playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [] }, payload.scene);
+          playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, payload.scene);
           playLastSnapshot = '';
           renderPlay(true);
         } else if (payload.type === 'room') {
@@ -4918,18 +5105,26 @@ if (!matchedClass) {
       };
       ws.onerror = () => { try { ws.close(); } catch (e) {} };
     }
-    async function loadPlayRooms() {
+    async function loadPlayRooms(silent) {
       const root = document.getElementById('play-root');
       if (!root) return;
       if (!currentPlayerName) { playError = '請先輸入玩家名字'; renderPlay(); return; }
-      playRoomsLoading = true; renderPlay();
+      if (!silent) { playRoomsLoading = true; renderPlay(); }
       try {
         const body = await cloudApiRequest('/api/dustworld/rooms', 'GET', undefined, '場景讀取');
-        playRooms = Array.isArray(body.rooms) ? body.rooms : [];
+        const rooms = Array.isArray(body.rooms) ? body.rooms : [];
+        playInitListSeen(rooms);
+        // 有新對白嘅場景升到最前，其餘跟更新時間（伺服器已排好）
+        rooms.sort((a, b) => (playRoomHasNewLine(b) ? 1 : 0) - (playRoomHasNewLine(a) ? 1 : 0));
+        playRooms = rooms;
         playError = '';
-      } catch (e) { playError = e.message || String(e); }
+      } catch (e) { if (!silent) playError = e.message || String(e); }
       playRoomsLoading = false;
-      renderPlay();
+      // 用家打緊字／揀緊成員時唔重繪打斷佢，數據已更新，下輪再畫
+      const active = document.activeElement;
+      if (silent && active && root.contains(active) &&
+          /INPUT|SELECT|TEXTAREA/.test(active.tagName)) return;
+      if (!playRoom) renderPlay();
     }
     async function refreshPlayScene(forceRender) {
       if (!playRoom) return;
@@ -4939,15 +5134,53 @@ if (!matchedClass) {
         if (!forceRender && snap === playLastSnapshot) return;
         playLastSnapshot = snap;
         if (body.room) playRoom = body.room;
-        if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [] }, body.scene);
+        if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, body.scene);
+        const prevDisplayId = playDisplayedMessage() ? playDisplayedMessage().id : null;
+        const wasCaughtUp = playProgressDecided && !playCatchup;
         playMessages = Array.isArray(body.messages) ? body.messages : [];
+        playApplyPending(); // optimistic sends survive a poll refresh
+        if (!playProgressDecided) {
+          // 入場決定（等新鮮數據先定）：未入過由第一句開始；離開過
+          // 停留喺當時最後一句；無未睇就直接最新一句。
+          playProgressDecided = true;
+          const seenId = body.progress ? body.progress.lastSeenMessageId : null;
+          const seenIdx = seenId
+            ? playMessages.findIndex(m => String(m.id) === String(seenId)) : -1;
+          if (playMessages.length > 1 && seenIdx < playMessages.length - 1) {
+            playDisplayIndex = seenIdx >= 0 ? seenIdx : 0;
+            playCatchup = true;
+          } else {
+            playDisplayIndex = playMessages.length - 1;
+            playCatchup = false;
+            if (playMessages.length) playSaveProgress(playMessages[playDisplayIndex].id);
+          }
+          const shown0 = playDisplayedMessage();
+          playTypeKey = playMsgKey(shown0);
+          playTypeShown = shown0 ? (shown0.text || '').length : 0;
+          playTypeInitialized = true;
+        } else if (playCatchup) {
+          const idx = prevDisplayId
+            ? playMessages.findIndex(m => String(m.id) === String(prevDisplayId)) : -1;
+          if (idx >= 0) playDisplayIndex = idx;
+          else playDisplayIndex = Math.min(playDisplayIndex, playMessages.length - 1);
+          if (playDisplayIndex >= playMessages.length - 1) playCatchup = false;
+        } else if (wasCaughtUp && playMessages.length) {
+          if (document.hidden && prevDisplayId &&
+              String(playMessages[playMessages.length - 1].id) !== String(prevDisplayId)) {
+            const idx = playMessages.findIndex(m => String(m.id) === String(prevDisplayId));
+            playDisplayIndex = idx >= 0 ? idx : playMessages.length - 1;
+            playCatchup = playDisplayIndex < playMessages.length - 1;
+          } else {
+            playDisplayIndex = playMessages.length - 1;
+            playSaveProgress(playMessages[playDisplayIndex].id);
+          }
+        }
         if (!playTypeInitialized) {
-          const last0 = playMessages.length ? playMessages[playMessages.length - 1] : null;
+          const last0 = playDisplayedMessage();
           playTypeKey = playMsgKey(last0);
           playTypeShown = last0 ? (last0.text || '').length : 0;
           playTypeInitialized = true;
         }
-        playApplyPending(); // optimistic sends survive a poll refresh
         playError = '';
         renderPlay(true);
       } catch (e) {
@@ -4958,6 +5191,8 @@ if (!matchedClass) {
       const room = playRooms.find(r => String(r.id) === String(roomId));
       if (!room) return;
       playRoom = room; playMode = 'scene'; playMessages = []; playLastSnapshot = '';
+      playDisplayIndex = -1; playCatchup = false; playProgressDecided = false; playProgressSavingFor = '';
+      playMarkListSeen(room);
       playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
       stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
       playTokens = {};
@@ -4967,11 +5202,18 @@ if (!matchedClass) {
       startPlayPolling();
     };
     window.leavePlayRoom = function() {
-      stopPlayPolling();
+      const shown = playDisplayedMessage();
+      if (shown) playSaveProgress(shown.id);
+      if (playRoom && playMessages.length) {
+        const last = playMessages[playMessages.length - 1];
+        playMarkListSeen({ id: playRoom.id, lastMessage: last });
+      }
       disconnectPlaySocket();
       stopPlayTypewriter(); playTypeInitialized = false;
       playRoom = null; playMode = 'list'; playMessages = [];
+      playDisplayIndex = -1; playCatchup = false; playProgressDecided = false;
       loadPlayRooms();
+      startPlayPolling();
     };
     window.setPlayMode = function(mode) { playMode = mode; renderPlay(true); };
     window.togglePlayCreate = function() { playCreateOpen = !playCreateOpen; renderPlay(); };
@@ -4983,7 +5225,32 @@ if (!matchedClass) {
     window.playHistoryScroll = function(el) {
       playHistoryPinned = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     };
-    window.togglePlayEditor = function() { playEditorOpen = !playEditorOpen; renderPlay(true); };
+    window.togglePlayEditor = function() {
+      playEditorOpen = !playEditorOpen;
+      if (playEditorOpen) {
+        const assignments = Array.isArray(playScene.slotAssignments)
+          ? playScene.slotAssignments : [null, null, null, null, null];
+        let draft = assignments.map(v => v === null || v === undefined ? 'auto' : (v === '' || v === 0 || v === '0' ? 'empty' : String(v)));
+        // 舊數據只有鎖定、未指定企位：預填鎖定角色而家企緊嗰個位
+        if (draft.every(v => v === 'auto') && (playScene.lockedCharacterIds || []).length) {
+          const locked = (playScene.lockedCharacterIds || []).map(String);
+          playStageSlots().forEach((cid, i) => { if (cid && locked.includes(cid)) draft[i] = cid; });
+        }
+        window.__playSlotDraft = draft;
+        window.__playStageDraft = (playScene.stageCharacterIds || []).map(String);
+      }
+      renderPlay(true);
+    };
+    window.playSlotDraftChange = function(i, value) {
+      if (!Array.isArray(window.__playSlotDraft)) window.__playSlotDraft = ['auto','auto','auto','auto','auto'];
+      window.__playSlotDraft[i] = value;
+      window.__playStageDraft = playCheckedIds('play-stage-member');
+      renderPlay(true);
+    };
+    window.playStageDraftChange = function() {
+      window.__playStageDraft = playCheckedIds('play-stage-member');
+      renderPlay(true);
+    };
     window.togglePlayManage = function(roomId) {
       playManageOpenId = String(playManageOpenId) === String(roomId) ? null : roomId;
       window.__playManageRoomId = String(roomId); window.__playManageName = undefined;
@@ -5054,6 +5321,7 @@ if (!matchedClass) {
       };
       playPendingSends.push({ tempId, roomId, message: optimistic });
       playMessages.push(optimistic);
+      playDisplayIndex = playMessages.length - 1; playCatchup = false;
       renderPlay(true);
       try {
         const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/messages', 'POST',
@@ -5070,6 +5338,7 @@ if (!matchedClass) {
           } else if (idx >= 0) {
             playMessages.splice(idx, 1);
           }
+          if (body.message) playSaveProgress(body.message.id);
           playLastSnapshot = '';
           renderPlay(true);
         }
@@ -5115,13 +5384,19 @@ if (!matchedClass) {
     };
     window.savePlaySceneEditor = async function() {
       if (!playRoom) return;
-      const stageCharacterIds = playCheckedIds('play-stage-member');
-      const lockedCharacterIds = playCheckedIds('play-lock-member').filter(id => stageCharacterIds.includes(id));
+      const draft = Array.isArray(window.__playSlotDraft)
+        ? window.__playSlotDraft : ['auto','auto','auto','auto','auto'];
+      const slotAssignments = draft.map(v => v === 'auto' ? null : (v === 'empty' ? '' : String(v)));
+      const assignedIds = slotAssignments.filter(v => v);
+      let stageCharacterIds = playCheckedIds('play-stage-member');
+      assignedIds.forEach(id => { if (!stageCharacterIds.includes(id)) stageCharacterIds.push(id); });
+      const lockedCharacterIds = assignedIds.slice();
       try {
         const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(playRoom.id) + '/scene', 'PUT',
-          { background: playScene.background || '', stageCharacterIds, lockedCharacterIds }, '保存場景');
+          { background: playScene.background || '', stageCharacterIds, lockedCharacterIds, slotAssignments }, '保存場景');
         if (body.scene) playScene = Object.assign({}, playScene, body.scene);
-        else { playScene.stageCharacterIds = stageCharacterIds; playScene.lockedCharacterIds = lockedCharacterIds; }
+        else { playScene.stageCharacterIds = stageCharacterIds; playScene.lockedCharacterIds = lockedCharacterIds; playScene.slotAssignments = slotAssignments; }
+        playEditorOpen = false;
         playLastSnapshot = '';
         renderPlay(true);
         showToast('場景已保存');
@@ -5176,6 +5451,16 @@ if (!matchedClass) {
       window.addEventListener('pointerup', up);
     };
     function playSpeakerBarHtml() {
+      if (playCatchup && playMessages.length) {
+        const cur = playDisplayedMessage();
+        const typing = playTypeTimer && cur && playTypeShown < (cur.text || '').length;
+        return '<div class="flex flex-wrap items-center gap-2" role="group" aria-label="重溫對白">' +
+          '<span class="text-sm text-parchment-200"><span class="font-bold text-gold-300">重溫對白</span> 第 ' +
+          (playDisplayIndex + 1) + '/' + playMessages.length + ' 句</span>' +
+          '<button onclick="playCatchupSkip()" class="px-3 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-sm font-bold"><i class="fa-solid fa-forward-fast mr-1"></i>跳到目前</button>' +
+          '<button onclick="playCatchupNext()" class="px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">' +
+          (typing ? '顯示完整' : '下一句') + ' <i class="fa-solid fa-chevron-right"></i></button></div>';
+      }
       const opts = playSpeakerOptions(playRoom);
       playCurrentSpeaker(playRoom);
       if (!opts.length) return '<div class="text-xs text-amber-300">你未有已加入此房的角色，無法發言。</div>';
@@ -5189,8 +5474,8 @@ if (!matchedClass) {
         '<button onclick="openRollFromCard()" class="px-3 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>從角色卡擲骰</button></div>';
     }
     function playMessagesHtml() {
-      if (!playMessages.length) return '<div class="text-sm text-parchment-300/60">尚無對白。</div>';
-      return playMessages.map(m =>
+      if (!playVisibleMessages().length) return '<div class="text-sm text-parchment-300/60">尚無對白。</div>';
+      return playVisibleMessages().map(m =>
         '<div class="py-1.5 border-b border-gold-500/10"><span class="font-bold ' +
         (m.speakerType === 'narration' ? 'text-parchment-300/70 italic' : 'text-gold-300') + '">' +
         escapeHtml(m.speakerName || (m.speakerType === 'narration' ? '旁白' : '角色')) + '</span>' +
@@ -5304,8 +5589,8 @@ if (!matchedClass) {
           '<div><h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-khanda text-jade-400 mr-2"></i>跑團</h2>' +
           '<p class="text-xs text-parchment-300/70 mt-0.5">場景列表・只顯示你已被加入的場景</p>' +
           '<p class="text-xs sm:text-sm text-parchment-300/75 mt-2">' +
-          (gm ? '你建立或已被加入的場景。撳入場景開始跑團；每個場景的背景、企位角色與對白各自獨立。'
-              : '你已被加入的場景。撳入場景，以自己角色發言。') + '</p></div>' +
+          (gm ? '你建立或已被加入的場景。撳入場景開始跑團；每個場景的背景、企位角色與對白各自獨立，有新對白會自動更新並標示。'
+              : '你已被加入的場景。撳入場景，以自己角色發言；有新對白嘅場景會標「新對白」。') + '</p></div>' +
           (gm ? '<button onclick="togglePlayCreate()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm shadow shrink-0"><i class="fa-solid fa-plus mr-1"></i>建立場景</button>' : '') +
           '</div>';
         if (gm && playCreateOpen) {
@@ -5340,12 +5625,14 @@ if (!matchedClass) {
             '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" aria-label="進入場景：' + escapeHtml(room.name || '') + '" class="block w-full text-left space-y-2 rounded-xl hover:bg-white/5 -m-1 p-1">' +
             '<span class="flex items-center gap-2 pr-16"><span class="font-serif text-xl font-bold text-parchment-100 truncate">' + escapeHtml(room.name || '未命名場景') + '</span>' +
             (gm ? '<span class="shrink-0 text-[11px] font-bold text-white px-1.5 py-0.5 rounded" style="background:#c0392b">我建立</span>'
-                : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') + '</span>' +
+                : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') +
+            (playRoomHasNewLine(room) ? '<span class="shrink-0 text-[11px] font-black text-white px-1.5 py-0.5 rounded" style="background:#c83e37">新對白</span>' : '') + '</span>' +
             '<span class="flex items-center gap-1.5 text-sm text-parchment-200/90 min-w-0">' +
               '<i class="fa-solid fa-users text-gold-400" style="font-size:15px"></i><span class="whitespace-nowrap">' + members.length + ' 位成員</span>' +
               playMemberAvatarsHtml(members) +
               '<span class="text-xs text-jade-300/80 truncate">' + (members.length ? members.map(m => escapeHtml(m.name)).join('、') : '未加入成員') + '</span></span>' +
-            '<span class="block text-sm text-parchment-200/85 overflow-hidden" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5rem">' + escapeHtml(playLastMessageText(room)) + '</span>' +
+            '<span class="block"><span class="block text-[11px] font-bold text-jade-300/80">最新對白</span>' +
+            '<span class="block text-sm text-parchment-200/85 overflow-hidden" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5rem">' + escapeHtml(playLastMessageText(room)) + '</span></span>' +
             '<span class="flex items-center justify-between text-xs"><span class="text-parchment-300/60">更新於 ' + escapeHtml(playTimeText(room.updatedAt)) + '</span>' +
             '<span class="text-gold-300 font-semibold">進入 <i class="fa-solid fa-chevron-right" style="font-size:11px"></i></span></span>' +
             '</button>';
@@ -5365,27 +5652,34 @@ if (!matchedClass) {
         root.innerHTML = h;
         return;
       }
-      // 房間內
-      const latest = playMessages.length ? playMessages[playMessages.length - 1] : null;
-      h += '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="flex items-center gap-2"><button onclick="leavePlayRoom()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm font-semibold"><i class="fa-solid fa-arrow-left text-gold-400 mr-1"></i>返回場景列表</button>' +
-        '<span class="font-calligraphy text-2xl text-gold-300">' + escapeHtml(playRoom.name || '') + '</span></div>' +
-        '<div class="flex flex-wrap gap-1.5">' +
+      // 房間內：頂欄跟 Muse 版——左邊返回列表＋場景名，
+      // 右邊對話歷史圖示、編輯場景、入戰鬥（編輯掣喺右邊）
+      const latest = playDisplayedMessage();
+      h += '<div class="flex flex-wrap items-start justify-between gap-2">' +
+        '<div class="flex min-w-0 flex-wrap items-center gap-2">' +
+        '<button onclick="leavePlayRoom()" aria-label="返回場景列表" class="inline-flex min-h-10 items-center gap-1 rounded-lg border border-parchment-300/35 bg-ink-900/80 px-2.5 text-sm font-semibold text-parchment-100"><i class="fa-solid fa-arrow-left text-gold-400"></i>返回列表</button>' +
+        '<span class="flex min-w-0 items-center gap-2 rounded-lg border border-gold-500/40 bg-ink-900/80 px-3 py-1.5">' +
+        '<span class="min-w-0 truncate font-calligraphy text-lg sm:text-xl leading-none tracking-wider text-gold-300">' + escapeHtml(playRoom.name || '') + '</span></span></div>' +
+        '<div class="flex gap-2">' +
+        (playMode === 'scene' ? '<button onclick="togglePlayHistory()" aria-label="對話歷史" title="對話歷史" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-parchment-300/35 bg-ink-900/80 px-2.5 text-parchment-100"><i class="fa-solid fa-clock-rotate-left"></i></button>' : '') +
+        (gm && playMode === 'scene' ? '<button onclick="togglePlayEditor()" aria-label="編輯場景" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-jade-400/60 bg-jade-900/80 px-3 text-sm font-bold text-jade-300"><i class="fa-solid fa-pen"></i>編輯場景</button>' : '') +
         (playMode === 'scene'
-          ? '<button onclick="setPlayMode(\'grid\')" class="px-3 py-1.5 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold"><i class="fa-solid fa-border-all mr-1"></i>格仔地圖</button>'
-          : '<button onclick="setPlayMode(\'scene\')" class="px-3 py-1.5 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold"><i class="fa-solid fa-image mr-1"></i>場景模式</button>') +
-        (gm && playMode === 'scene' ? '<button onclick="togglePlayEditor()" class="px-3 py-1.5 rounded-lg bg-ink-800 text-jade-300 text-xs font-bold"><i class="fa-solid fa-pen mr-1"></i>場景編輯</button>' : '') +
+          ? '<button onclick="setPlayMode(\'grid\')" aria-label="入戰鬥，切換至格仔地圖模式" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-gradient-to-r from-red-800 to-red-600 px-3 text-sm font-bold text-white shadow-lg"><i class="fa-solid fa-khanda"></i>入戰鬥</button>'
+          : '<button onclick="setPlayMode(\'scene\')" aria-label="返回場景模式" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-ink-800 px-3 text-sm font-bold text-parchment-100"><i class="fa-solid fa-image"></i>場景模式</button>') +
         '</div></div>';
       if (playError) h += '<div class="text-sm text-red-300">' + escapeHtml(playError) + '</div>';
       if (playMode === 'scene') {
-        const stage = playStageIds();
+        const stageSlots = playStageSlots();
+        const stage = stageSlots.filter(Boolean);
+        const pinnedIds = (playScene.slotAssignments || []).filter(v => v).map(String);
         const speakerId = playLatestSpeakerId();
         const positions = [10, 30, 50, 70, 90];
         h += '<div class="play-scene relative rounded-2xl overflow-hidden border border-gold-500/30" data-count="' + stage.length + '" style="height:min(72dvh,720px);min-height:520px;background:radial-gradient(ellipse at 50% 30%,#1d3a34,#0a0c0e 75%)">';
         if (playScene.background) h += '<img src="' + escapeHtml(playScene.background) + '" alt="" class="play-scene-bg absolute inset-0 w-full h-full object-cover" />';
         else if (typeof DW_IMG !== 'undefined' && DW_IMG['hall-desktop']) h += '<img src="' + DW_IMG['hall-desktop'] + '" alt="" class="play-scene-bg absolute inset-0 w-full h-full object-cover opacity-70" />';
         h += '<div class="play-scene-fog fog-top"></div><div class="play-scene-fog fog-bottom"></div><div class="play-scene-shade"></div>';
-        stage.forEach((cid, i) => {
+        stageSlots.forEach((cid, i) => {
+          if (!cid) return;
           const c = playCharById(cid);
           const m = playMemberList(playRoom).find(x => String(x.id) === String(cid));
           const name = (c && c.name) || (m && m.name) || '角色';
@@ -5401,7 +5695,7 @@ if (!matchedClass) {
           if (img) h += '<div class="play-portrait-frame"><img data-play-fit src="' + escapeHtml(img) + '" alt="' + escapeHtml(name) + '" /></div>';
           else if (avatar) h += '<img class="play-avatar-plate" src="' + escapeHtml(avatar) + '" alt="' + escapeHtml(name) + '" />';
           else h += '<div class="play-seal-plate">' + escapeHtml(name) + '</div>';
-          h += '<div class="play-portrait-name">' + escapeHtml(name) + '</div></div>';
+          h += '<div class="play-portrait-name">' + (pinnedIds.includes(String(cid)) ? '<i class="fa-solid fa-lock" style="font-size:10px;margin-right:3px"></i>' : '') + escapeHtml(name) + '</div></div>';
         });
         const dlg = playDialogueDisplay(latest);
         h += '<div class="play-dialogue" onclick="tapPlayDialogue(event)">' +
@@ -5409,7 +5703,7 @@ if (!matchedClass) {
           '<div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1">' +
           '<div class="play-dialogue-text"><span id="play-dialogue-text">' + escapeHtml(dlg.text) + '</span>' +
           (dlg.typing ? '<span id="play-type-cursor" class="play-type-cursor">▌</span>' : '') + '</div></div>' +
-          '<button onclick="togglePlayHistory()" title="對話歷史" class="shrink-0 w-9 h-9 rounded-full bg-ink-800/90 border border-gold-500/40 text-gold-300 hover:text-white"><i class="fa-solid fa-clock-rotate-left"></i></button></div>' +
+          '</div>' +
           '<div class="mt-2">' + playSpeakerBarHtml() + '</div></div>';
         if (playHistoryOpen) {
           h += '<div id="play-history" onscroll="playHistoryScroll(this)" class="absolute inset-x-3 top-3 bottom-28 z-50 rounded-2xl border border-gold-500/40 p-4 overflow-y-auto" style="background:rgba(10,12,14,.94)">' +
@@ -5419,18 +5713,57 @@ if (!matchedClass) {
         }
         h += '</div>';
         if (gm && playEditorOpen) {
-          const stageIds = (playScene.stageCharacterIds || []).map(String);
-          const lockedIds = (playScene.lockedCharacterIds || []).map(String);
-          h += '<div class="dao-card rounded-2xl p-4 space-y-3"><div class="font-bold text-gold-300">場景編輯（主持人）</div>' +
+          const stageDraft = Array.isArray(window.__playStageDraft)
+            ? window.__playStageDraft.map(String)
+            : (playScene.stageCharacterIds || []).map(String);
+          const slotDraft = Array.isArray(window.__playSlotDraft)
+            ? window.__playSlotDraft : ['auto','auto','auto','auto','auto'];
+          const members = playMemberList(playRoom);
+          const slotNames = ['一（最左）','二','三（中間）','四','五（最右）'];
+          const slotShort = ['一','二','三','四','五'];
+          // 編輯場景面板喺右邊（跟 Muse 版）：右側抽屜，左邊撳空白關閉
+          h += '<div class="fixed inset-0 z-[60] flex items-stretch justify-end" style="background:rgba(5,6,8,.55)" role="dialog" aria-label="編輯場景">' +
+            '<button onclick="togglePlayEditor()" aria-label="關閉編輯場景" class="flex-1 cursor-default"></button>' +
+            '<div class="h-full w-[min(92vw,420px)] overflow-y-auto border-l border-gold-500/40 p-4 space-y-4" style="background:rgba(13,16,19,.97)">' +
+            '<div class="flex items-center justify-between"><span class="font-calligraphy text-lg tracking-wider text-gold-300">編輯場景</span>' +
+            '<button onclick="togglePlayEditor()" aria-label="關閉編輯場景" class="text-parchment-300 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button></div>' +
+            '<div class="space-y-2"><div class="text-sm font-bold text-gold-300">背景</div>' +
             '<div class="flex flex-wrap items-center gap-2"><label class="px-3 py-1.5 rounded-lg bg-jade-900/80 border border-jade-500/40 text-jade-300 text-xs font-bold cursor-pointer">上傳背景圖<input type="file" accept="image/*" class="hidden" onchange="handlePlayBackgroundUpload(event)" /></label>' +
-            (playScene.background ? '<button onclick="clearPlayBackground()" class="px-3 py-1.5 rounded-lg bg-ink-800 text-red-300 text-xs font-bold">移除背景</button>' : '') + '</div>' +
-            '<div class="text-xs text-jade-300 font-bold">企位角色（最多五位）／鎖定位</div><div class="flex flex-wrap gap-2">' +
-            playMemberList(playRoom).map(m =>
-              '<span class="flex items-center gap-2 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm">' +
-              '<label class="flex items-center gap-1"><input type="checkbox" data-play-stage-member value="' + escapeHtml(m.id) + '"' + (stageIds.includes(String(m.id)) ? ' checked' : '') + ' class="accent-jade-500" />' + escapeHtml(m.name) + '</label>' +
-              '<label class="flex items-center gap-1 text-[11px] text-parchment-300/70"><input type="checkbox" data-play-lock-member value="' + escapeHtml(m.id) + '"' + (lockedIds.includes(String(m.id)) ? ' checked' : '') + ' class="accent-gold-500" />鎖定</label></span>'
+            (playScene.background ? '<button onclick="clearPlayBackground()" class="px-3 py-1.5 rounded-lg bg-ink-800 text-red-300 text-xs font-bold">移除背景</button>' : '') + '</div></div>' +
+            '<div class="space-y-2"><div class="text-sm font-bold text-gold-300">場上角色</div>' +
+            '<div class="flex flex-wrap gap-2">' +
+            members.map(m =>
+              '<label class="flex items-center gap-1.5 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer">' +
+              '<input type="checkbox" data-play-stage-member value="' + escapeHtml(m.id) + '"' +
+              (stageDraft.includes(String(m.id)) ? ' checked' : '') +
+              ' onchange="playStageDraftChange()" class="accent-jade-500" />' + escapeHtml(m.name) + '</label>'
+            ).join('') + '</div></div>' +
+            '<div class="space-y-2"><div class="text-sm font-bold text-gold-300">對話企位（五個，左至右）</div>' +
+            '<p class="text-xs text-parchment-300/75 leading-relaxed">逐個企位揀企邊位角色：指定咗嘅角色固定企該位，唔會被其他角色講話時替換走；「自動安排」由系統按場上角色次序填位，第 6 位起講話時會替換最耐無講話嘅自動企位入場；「空位」就唔企人。揀咗角色嘅企位，嗰位角色會同時加入場上角色同成為本場景成員。</p>' +
+            '<div class="grid grid-cols-5 gap-1.5" aria-label="企位排位預覽">' +
+            slotDraft.map((v, i) => {
+              const m = members.find(x => String(x.id) === String(v));
+              const label = v === 'auto' ? '自動' : (v === 'empty' ? '空位' : (m ? m.name : '角色'));
+              return '<div class="rounded-lg border ' + (v === 'empty' ? 'border-dashed border-parchment-300/25 text-parchment-300/50' : 'border-gold-500/40 text-parchment-100') +
+                ' bg-ink-950/80 px-1 py-2 text-center"><div class="text-[10px] text-gold-300/80">企位' + slotShort[i] + '</div>' +
+                '<div class="text-xs font-bold truncate">' + escapeHtml(label) + '</div></div>';
+            }).join('') + '</div>' +
+            '<div class="space-y-1.5">' +
+            slotDraft.map((v, i) =>
+              '<label class="flex items-center gap-2 text-sm"><span class="w-24 shrink-0 text-parchment-200">企位' + slotNames[i] + '</span>' +
+              '<select aria-label="企位' + slotShort[i] + '企邊位角色" onchange="playSlotDraftChange(' + i + ', this.value)" ' +
+              'class="flex-1 min-w-0 bg-ink-950 border border-gold-500/40 rounded-lg px-2 py-2 text-sm text-parchment-100">' +
+              '<option value="auto"' + (v === 'auto' ? ' selected' : '') + '>自動安排</option>' +
+              '<option value="empty"' + (v === 'empty' ? ' selected' : '') + '>空位</option>' +
+              members.map(m => '<option value="' + escapeHtml(m.id) + '"' +
+                (String(v) === String(m.id) ? ' selected' : '') + '>' + escapeHtml(m.name) + '</option>').join('') +
+              '</select></label>'
             ).join('') + '</div>' +
-            '<button onclick="savePlaySceneEditor()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">保存場景</button></div>';
+            '<p class="text-xs text-parchment-300/60">場上多過五位時，未有指定企位嘅角色講話會替換自動企位入場。</p></div>' +
+            '<div class="flex justify-end gap-2 pt-1">' +
+            '<button onclick="togglePlayEditor()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
+            '<button onclick="savePlaySceneEditor()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">保存場景</button></div>' +
+            '</div></div>';
         }
       } else {
         // 格仔地圖：桌面左聊天右地圖，手機只聊天

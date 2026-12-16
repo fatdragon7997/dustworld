@@ -4,6 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>封塵榜 - 自製修仙 D&D 系統與角色庫</title>
+  <script>
+    // 版本自檢：GitHub Pages 俾 index.html max-age=600，手機舊分頁
+    // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
+    // （no-store），發現有新版就自動重新載入一次（每版每 session
+    // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
+    window.DW_BUILD = '20261217-0110-scene-entry';
+    (function () {
+      var lastCheck = 0;
+      function check() {
+        var now = Date.now();
+        if (now - lastCheck < 30000) return;
+        lastCheck = now;
+        fetch('version.txt?t=' + now, { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (t) {
+            var latest = (t || '').trim();
+            if (!latest || latest === window.DW_BUILD) return;
+            try {
+              if (sessionStorage.getItem('dw_reloaded_for') === latest) return;
+            } catch (e) {}
+            // 打緊字／喺場景入面就唔好突然 reload，等下次檢查
+            var a = document.activeElement;
+            if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { lastCheck = 0; return; }
+            try { if (typeof playRoom !== 'undefined' && playRoom) { lastCheck = 0; return; } } catch (e) {}
+            try { sessionStorage.setItem('dw_reloaded_for', latest); } catch (e) {}
+            var url = new URL(location.href);
+            url.searchParams.set('v', latest);
+            location.replace(url.toString());
+          })
+          .catch(function () {});
+      }
+      document.addEventListener('DOMContentLoaded', check);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) check();
+      });
+    })();
+  </script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Noto Serif TC & Ma Shan Zheng for Xianxia aesthetic -->
@@ -1976,6 +2013,7 @@
         }
         const resp = await fetch(CLOUD_API_BASE + path, {
           method,
+          cache: 'no-store', // 場景/對白數據唔可以俾瀏覽器 cache 住舊回應
           headers,
           body: obj === undefined ? undefined : JSON.stringify(sanitizeForCloud(cloneData(obj))),
           signal: controller.signal
@@ -4745,7 +4783,15 @@ if (!matchedClass) {
     };
     // DEMO 打字：新對白每30ms一字；擲骰/reduced-motion即刻全顯；入房舊對白唔重打
     function playDialogueDisplay(latest) {
-      if (!latest) return { text: '對白尚未開始。', typing: false };
+      if (!latest) {
+        // 房間明明有對白（列表/場景回應嘅 lastMessage）或者進度未定，
+        // 就只可以顯示載入中，唔可以閃「對白尚未開始」。
+        const known = playRoom && playRoom.lastMessage;
+        if (playEnteringRoomId || !playProgressDecided || known) {
+          return { text: '載入場景中…', typing: false };
+        }
+        return { text: '對白尚未開始。', typing: false };
+      }
       const full = latest.text || '';
       const key = playMsgKey(latest);
       const instant = playIsDiceMsg(latest) ||
@@ -5133,6 +5179,19 @@ if (!matchedClass) {
           /INPUT|SELECT|TEXTAREA/.test(active.tagName)) return;
       if (!playRoom) renderPlay();
     }
+    // 回應一致性：已知房間有對白（expectedLast），但回應 messages
+    // 空／未包含嗰句又無更新嘅句，就係未 load 齊，唔可以入場顯示。
+    function playSceneBodyConsistent(body, expectedLast) {
+      const msgs = body && Array.isArray(body.messages) ? body.messages : null;
+      if (!msgs) return false;
+      const exp = expectedLast || (body.room && body.room.lastMessage) || null;
+      if (!exp) return true; // 真係未有對白
+      if (!msgs.length) return false;
+      if (msgs.some(m => String(m.id) === String(exp.id))) return true;
+      const last = msgs[msgs.length - 1];
+      // 回應入面有比已知最新句更新嘅對白（期間有人發言）都算齊
+      return !exp.createdAt || (last.createdAt || 0) >= exp.createdAt;
+    }
     // 將伺服器場景回應（房間／場景狀態／對白／閱讀進度）套入狀態。
     // 入場同 refresh 共用，確保第一幀已經停喺正確嗰句。
     function playApplySceneBody(body) {
@@ -5197,6 +5256,13 @@ if (!matchedClass) {
         // 就棄呢份回應，重新攞過最新。
         if (seq !== playRefreshSeq || !playRoom || String(playRoom.id) !== String(roomId)) return;
         if (versionAtStart !== playStateVersion) { refreshPlayScene(false); return; }
+        if (!playSceneBodyConsistent(body, playMessages.length
+              ? playMessages[playMessages.length - 1] : null)) {
+          // 回應未齊（例如 messages 空但房間有對白）：唔套入、唔清走
+          // 現有對白，稍後再攞過，避免閃「對白尚未開始」。
+          setTimeout(() => refreshPlayScene(false), 800);
+          return;
+        }
         const snap = JSON.stringify(body);
         if (!forceRender && snap === playLastSnapshot) return;
         playLastSnapshot = snap;
@@ -5250,8 +5316,18 @@ if (!matchedClass) {
       playError = '';
       renderPlay(); // 留喺列表，顯示「載入場景中…」
       try {
-        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/scene', 'GET', undefined, '場景讀取');
-        if (seq !== playEntrySeq) return; // 已取消／入咗第二間
+        let body = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/scene', 'GET', undefined, '場景讀取');
+          if (seq !== playEntrySeq) return; // 已取消／入咗第二間
+          if (playSceneBodyConsistent(body, room.lastMessage || null)) break;
+          // 對白未 load 齊（messages 空／欠最新句）：留喺列表載入中再攞，
+          // 唔入場閃「對白尚未開始」。
+          body = null;
+          await new Promise(r => setTimeout(r, 400));
+          if (seq !== playEntrySeq) return;
+        }
+        if (!body) throw new Error('場景對白未載入齊');
         playRoom = room; playMessages = []; playLastSnapshot = JSON.stringify(body);
         playDisplayIndex = -1; playCatchup = false; playProgressDecided = false; playProgressSavingFor = '';
         playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';

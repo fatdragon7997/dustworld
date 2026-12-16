@@ -599,7 +599,7 @@
     .play-scene[data-count="5"]{--slot-scale:.76}
     .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 56px);
       width:54%;height:calc(58% * var(--slot-scale));
-      pointer-events:none;transition:filter .35s,transform .35s;transform-origin:50% 100%}
+      pointer-events:none;transition:transform .5s;transform-origin:50% 100%}
     @media (max-width:639px){
       /* demo：手機超過3人再乘0.82 */
       .play-scene[data-count="4"]{--slot-scale:.6888}
@@ -616,6 +616,21 @@
       mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       mask-composite:intersect}
     .play-portrait-frame img{position:absolute;max-width:none;display:block;width:100%;height:100%;object-fit:contain;object-position:top center}
+    /* 講者特效（跟 Muse SceneDemo）：放大1.04（原點頂部）、brightness/saturate 1.1、drop-shadow；
+       非講者 brightness .45 saturate .65；旁白時全員 brightness .72 saturate .8；過渡500ms */
+    .play-portrait-frame img{transition:transform .5s,filter .5s;transform-origin:50% 0}
+    .play-portrait.is-speaker .play-portrait-frame img{transform:scale(1.04);
+      filter:brightness(1.1) saturate(1.1) drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+    .play-portrait.is-dim .play-portrait-frame img{filter:brightness(.45) saturate(.65)}
+    .play-portrait.is-narration .play-portrait-frame img{filter:brightness(.72) saturate(.8)}
+    .play-avatar-plate,.play-seal-plate{transition:transform .5s,filter .5s,box-shadow .5s;transform-origin:50% 100%}
+    .play-portrait.is-speaker .play-avatar-plate,.play-portrait.is-speaker .play-seal-plate{
+      transform:translateX(-50%) scale(1.04);filter:brightness(1.1) saturate(1.1);
+      box-shadow:0 0 0 2px rgba(230,190,90,.8),0 10px 28px rgba(0,0,0,.5)}
+    .play-portrait.is-dim .play-avatar-plate,.play-portrait.is-dim .play-seal-plate{filter:brightness(.45) saturate(.65)}
+    .play-portrait.is-narration .play-avatar-plate,.play-portrait.is-narration .play-seal-plate{filter:brightness(.72) saturate(.8)}
+    .play-portrait-name{transition:background .5s,color .5s}
+    .play-portrait.is-speaker .play-portrait-name{background:#c99e36;color:#0a0c0e;border-color:#c99e36}
     .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;
       width:56px;height:80px;display:flex;align-items:center;justify-content:center;
       writing-mode:vertical-rl;letter-spacing:.35em;font-family:'Ma Shan Zheng',cursive;font-size:20px;color:#f5d782;
@@ -5248,6 +5263,32 @@ if (!matchedClass) {
         window.addEventListener('resize', () => fitPlayScene());
       }
     }
+    // 講者切換過渡：renderPlay重建DOM，CSS transition唔會行，用WAAPI由上一講者狀態動畫到新狀態（500ms，同Muse）
+    let playPrevSpeakerKey = null;
+    function animatePlaySpeaker() {
+      const scene = document.querySelector('.play-scene');
+      if (!scene || typeof Element === 'undefined' || !Element.prototype.animate) return;
+      const speakerId = playLatestSpeakerId();
+      const key = (playRoom ? playRoom.id : '') + '|' + (speakerId || 'narration');
+      const prev = playPrevSpeakerKey;
+      playPrevSpeakerKey = key;
+      if (prev === null || prev === key) return;
+      const prevSpeaker = prev.split('|')[1];
+      const filt = st => st === 'speaker' ? 'brightness(1.1) saturate(1.1) drop-shadow(0 10px 24px rgba(0,0,0,.55))'
+        : st === 'narration' ? 'brightness(.72) saturate(.8)' : 'brightness(.45) saturate(.65)';
+      scene.querySelectorAll('.play-portrait').forEach(el => {
+        const cid = el.getAttribute('data-cid');
+        const from = prevSpeaker === 'narration' ? 'narration' : (String(cid) === prevSpeaker ? 'speaker' : 'dim');
+        const to = el.classList.contains('is-speaker') ? 'speaker' : el.classList.contains('is-narration') ? 'narration' : 'dim';
+        if (from === to) return;
+        const vis = el.querySelector('.play-portrait-frame img, .play-avatar-plate, .play-seal-plate');
+        if (!vis) return;
+        const plate = vis.classList.contains('play-avatar-plate') || vis.classList.contains('play-seal-plate');
+        const tf = st => (plate ? 'translateX(-50%) ' : '') + 'scale(' + (st === 'speaker' ? 1.04 : 1) + ')';
+        vis.animate([{ transform: tf(from), filter: filt(from) }, { transform: tf(to), filter: filt(to) }],
+          { duration: 500, easing: 'ease' });
+      });
+    }
     function renderPlay(preserveInput) {
       const root = document.getElementById('play-root');
       if (!root) return;
@@ -5351,12 +5392,12 @@ if (!matchedClass) {
           const img = c && c.fullBody ? c.fullBody : null;
           const avatar = c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : null;
           const isSpeaker = speakerId !== null && String(cid) === speakerId;
-          const dim = !isSpeaker;
+          const narration = !latest || latest.speakerType === 'narration' || speakerId === null;
           const left = positions[i] !== undefined ? positions[i] : 50;
-          // 多人時第2、4位係後排（只分前後層次，大小一致）；講者靠前光亮
-          const backRow = stage.length > 2 && i % 2 === 1;
-          const z = isSpeaker ? 30 : (backRow ? 8 : 10);
-          h += '<div class="play-portrait' + (isSpeaker ? ' is-speaker' : '') + '" style="left:' + left + '%;z-index:' + z + ';filter:brightness(' + (dim ? 0.5 : 1.05) + ');transform:translateX(-50%)">';
+          // Muse：超過3人時第2、4位後排以框底為原點放大1.08；講者z-20靠前
+          const backRow = stage.length > 3 && i % 2 === 1;
+          const z = isSpeaker ? 20 : 10;
+          h += '<div class="play-portrait' + (isSpeaker ? ' is-speaker' : (narration ? ' is-narration' : ' is-dim')) + '" data-cid="' + escapeHtml(cid) + '" style="left:' + left + '%;z-index:' + z + ';transform:translateX(-50%) scale(' + (backRow ? 1.08 : 1) + ')">';
           if (img) h += '<div class="play-portrait-frame"><img data-play-fit src="' + escapeHtml(img) + '" alt="' + escapeHtml(name) + '" /></div>';
           else if (avatar) h += '<img class="play-avatar-plate" src="' + escapeHtml(avatar) + '" alt="' + escapeHtml(name) + '" />';
           else h += '<div class="play-seal-plate">' + escapeHtml(name) + '</div>';
@@ -5411,6 +5452,7 @@ if (!matchedClass) {
       }
       root.innerHTML = h;
       fitPlayScene();
+      animatePlaySpeaker();
       if (preserveInput) {
         const input = document.getElementById('play-input');
         if (input) { input.value = savedInput; if (savedFocus) input.focus(); }

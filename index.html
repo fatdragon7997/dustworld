@@ -661,6 +661,7 @@
       background: linear-gradient(90deg, transparent, rgba(201,158,54,.55), transparent);
     }
     .jade-plaque .plaque-mod { font-size: 13px; font-weight: 800; line-height: 1.1; }
+    .jade-plaque .plaque-sublabel { font-size: 10px; line-height: 1.2; color: rgba(223,209,180,.8); margin-top: 1px; white-space: nowrap; }
     .jade-plaque.tech-upgraded {
       border-color: rgba(94,220,180,.95);
       outline-color: rgba(94,220,180,.55);
@@ -677,17 +678,19 @@
     .jade-plaque .plaque-extra .tech-bonus {
       color: #7df0c8; font-weight: 800; text-shadow: 0 0 6px rgba(58,200,160,.8);
     }
-    .jade-plaque .plaque-btns { display: flex; gap: 3px; margin-top: 2px; padding: 0 2px; }
-    .jade-plaque .plaque-btn {
+    .plaque-wrap { display: flex; flex-direction: column; min-width: 0; }
+    .plaque-wrap .jade-plaque { flex: 1; }
+    .plaque-btns { display: flex; gap: 3px; margin-top: 3px; padding: 0 1px; }
+    .plaque-btns .plaque-btn {
       flex: 1; padding: 1px 0; border-radius: 5px; font-size: 10px; line-height:1.3; font-weight: 700;
       background: rgba(0,0,0,.45); border: 1px solid rgba(201,158,54,.4); color: #ede4d0;
       transition: background .15s, color .15s; white-space: nowrap;
     }
-    .jade-plaque .plaque-btn:hover { background: rgba(58,166,135,.35); color: #fff; }
+    .plaque-btns .plaque-btn:hover { background: rgba(58,166,135,.35); color: #fff; }
     @media (max-width: 640px) {
       .jade-plaque { padding: 5px 3px 5px; }
-      .jade-plaque .plaque-btns { flex-direction: column; gap: 3px; }
-      .jade-plaque .plaque-btn { padding: 5px 0; font-size: 11px; }
+      .plaque-btns { flex-direction: column; gap: 3px; }
+      .plaque-btns .plaque-btn { padding: 5px 0; font-size: 11px; }
       .jade-plaque .plaque-label { font-size: 23px; letter-spacing: 0; }
       .jade-plaque .plaque-score { font-size: 23px; }
       .jade-plaque .plaque-mod { font-size: 14px; }
@@ -957,6 +960,7 @@
                 <span class="plaque-seal">炁</span>
                 <div class="plaque-label">炁力</div>
                 <div id="qi-bonus-total" class="plaque-score" style="color:#f5d782">+0</div>
+                <div class="plaque-sublabel">等級加值</div>
               </div>
             </div>
 
@@ -1037,6 +1041,11 @@
                 <div class="text-xs text-parchment-300/70">護體防禦 (AC)</div>
                 <input type="number" id="ac-input" data-field="ac" data-lockable="true" value="10" class="w-full text-center bg-transparent text-xl font-black text-gold-300 focus:outline-none mt-0.5" />
                 <div id="ac-formula-note" class="text-[10px] text-jade-300/90 leading-tight mt-0.5 whitespace-pre-line text-left">10 + 身法 + 炁</div>
+                <div id="ac-upgraded-row" class="hidden items-center justify-center gap-1.5 mt-1">
+                  <span class="text-[10px] font-bold text-emerald-300 border border-emerald-400/50 rounded px-1 py-px">已升級</span>
+                  <button type="button" id="ac-calc-toggle" onclick="toggleAcCalc()" class="text-[10px] font-bold text-jade-200 bg-ink-900/80 hover:bg-jade-900/60 border border-jade-500/40 rounded px-1.5 py-0.5 transition">新計算方法</button>
+                </div>
+                <div id="ac-calc-detail" class="hidden text-[10px] text-emerald-200/90 leading-tight mt-1 whitespace-pre-line text-left"></div>
               </div>
               <button onclick="rollInitiative()" class="bg-ink-950/80 hover:bg-jade-900/30 border border-jade-500/30 rounded-xl p-2 transition group flex flex-col justify-center">
                 <div class="text-xs text-jade-300 group-hover:underline">身法先攻</div>
@@ -2672,6 +2681,7 @@
             ? `額外加值：手動 ${formatMod(manualExtra)} ＋ 功法 ${formatMod(techBonus.amount)}（${techBonus.sources.join('、')}）`
             : '額外加值（手動）';
           return `
+            <div class="plaque-wrap">
             <div class="jade-plaque${upgraded ? ' tech-upgraded' : ''}" style="--glow:${st.glow}" title="${escapeHtml(ab.hint)}${upgraded ? '；功法升級：' + escapeHtml(techBonus.sources.join('、')) + ' 額外 ' + formatMod(techBonus.amount) : ''}">
               <span class="plaque-seal">${st.seal}</span>
               <div class="plaque-label">${escapeHtml(abName)}</div>
@@ -2679,6 +2689,7 @@
               <div class="plaque-divider">◆</div>
               <div class="plaque-mod" style="color:${st.mod}">${modStr}</div>
               <div class="plaque-extra" title="${escapeHtml(extraTitle)}"><span>額外</span><input type="number" data-lockable="true" value="${manualExtra}" onchange="updateAbilityExtra('${ab.key}', this.value)" aria-label="${escapeHtml(abName)}手動額外加值" />${upgraded ? `<span class="tech-bonus">功法${formatMod(techBonus.amount)}</span>` : ''}</div>
+            </div>
               <div class="plaque-btns">
                 <button onclick="rollCustomDice('1d20${modStr}', '${escapeHtml(abName)}檢定')" class="plaque-btn">檢定</button>
                 <button onclick="rollCustomDice('1d20${saveStr}', '${escapeHtml(abName)}豁免檢定')" class="plaque-btn">豁免</button>
@@ -3309,6 +3320,12 @@ soulLine = `<br>燈魂回滿（${cap}/${cap}）`;
       showToast(`【長休】<br>生命回滿（${char.hpCurrent}）<br>${resType}回滿（${char.qiCurrent}/${char.qiMax}）<br>生命骰回復 ${regain} 粒（剩 ${getHitDiceInfo(char).remaining}/${info.total}）<br>臨時生命清除${soulLine}`);
     };
 
+    window.toggleAcCalc = function() {
+      window.__acCalcOpen = !window.__acCalcOpen;
+      const d = document.getElementById('ac-calc-detail');
+      if (d) d.classList.toggle('hidden', !window.__acCalcOpen);
+    };
+
     window.recalculateAll = function(shouldSave = true) {
       const char = getActiveCharacter();
       if (!char) return;
@@ -3360,38 +3377,56 @@ soulLine = `<br>燈魂回滿（${cap}/${cap}）`;
       document.getElementById('hp-max').value = autoHpMax;
       document.getElementById('hp-formula-note').textContent = `公式：${lv}×(6${formatMod(conMod)}) + 炁(${qiBonus}) = ${autoHpMax}`;
 
-      // 自動計算 AC：基礎 + 功法特性 + 裝備／法器加成，逐行列明
+      // 自動計算 AC：基礎 + 功法特性 + 裝備／法器加成。
+      // 升級咗就唔顯示舊公式，只留「已升級」＋「新計算方法」小按鈕，撳開先顯示新計算方法與來源（不重複總式）。
       const className = (char.class || '').trim();
-      let autoAc, acLines;
+      let autoAc;
+      const acBaseLine = `基礎 10 + 身法(${formatMod(dexMod)}) + 炁(${qiBonus})`;
+      const acUpgradeLines = [];
       if (className.includes('五獸') && lv >= 2) {
         autoAc = 10 + dexMod + wisMod;
-        acLines = [`基礎（人獸一體）10 + 身法(${formatMod(dexMod)}) + 神識(${formatMod(wisMod)})`];
+        acUpgradeLines.push(`人獸一體 10 + 身法加值（${formatMod(dexMod)}）+ 神識加值（${formatMod(wisMod)}）= ${autoAc}（五獸真形「人獸一體」）`);
       } else {
         autoAc = 10 + dexMod + qiBonus;
-        acLines = [`基礎 10 + 身法(${formatMod(dexMod)}) + 炁(${qiBonus})`];
         if (((className.includes('蛟龍') || className.includes('天罡')) && lv >= 2) || (char.spells || '').includes('蛟龍身法') || (char.spells || '').includes('鬥神身法')) {
           autoAc += strMod + dexMod;
-          acLines.push(`功法身法 武力(${formatMod(strMod)}) + 身法(${formatMod(dexMod)})`);
+          const shenfaSource = className.includes('天罡') || (char.spells || '').includes('鬥神身法') && !className.includes('蛟龍')
+            ? '天罡鬥神流「鬥神身法」' : '蛟龍拳法「蛟龍身法」';
+          acUpgradeLines.push(`AC 額外 武力加值（${formatMod(strMod)}）+ 身法加值（${formatMod(dexMod)}）= ${formatMod(strMod + dexMod)}（${shenfaSource}）`);
         }
         if (className.includes('乾坤') && lv >= 2) {
           autoAc += conMod;
-          acLines.push(`煉體 根骨(${formatMod(conMod)})`);
+          acUpgradeLines.push(`AC 額外 根骨加值（${formatMod(conMod)}）= ${formatMod(conMod)}（乾坤貔貅功「煉體」）`);
         }
       }
       const selectedStyle = getSelectedStyle(char);
-if (selectedStyle === '穩中求勝') {
-autoAc += 2;
-acLines.push('戰鬥風格・穩中求勝 +2');
-}
-const equipAc = getEquipmentAcBonus(char);
+      if (selectedStyle === '穩中求勝') {
+        autoAc += 2;
+        acUpgradeLines.push('AC 額外 +2（戰鬥風格「穩中求勝」）');
+      }
+      const equipAc = getEquipmentAcBonus(char);
       if (equipAc.total !== 0) {
         autoAc += equipAc.total;
-        acLines.push(`裝備 ${equipAc.parts.join('、')} = ${formatMod(equipAc.total)}`);
+        acUpgradeLines.push(`AC 額外 裝備 ${equipAc.parts.join('、')} = ${formatMod(equipAc.total)}`);
       }
-      let acNote = acLines.join('\n') + `\n= ${autoAc}`;
       char.ac = autoAc;
       document.getElementById('ac-input').value = autoAc;
-      document.getElementById('ac-formula-note').textContent = acNote;
+      if (window.__acCalcCharId !== char.id) { window.__acCalcCharId = char.id; window.__acCalcOpen = false; }
+      const acNoteEl = document.getElementById('ac-formula-note');
+      const acUpRow = document.getElementById('ac-upgraded-row');
+      const acDetailEl = document.getElementById('ac-calc-detail');
+      if (acUpgradeLines.length) {
+        if (acNoteEl) { acNoteEl.textContent = ''; acNoteEl.classList.add('hidden'); }
+        if (acUpRow) { acUpRow.classList.remove('hidden'); acUpRow.classList.add('flex'); }
+        if (acDetailEl) {
+          acDetailEl.textContent = acUpgradeLines.join('\n');
+          acDetailEl.classList.toggle('hidden', !window.__acCalcOpen);
+        }
+      } else {
+        if (acNoteEl) { acNoteEl.textContent = acBaseLine + `\n= ${autoAc}`; acNoteEl.classList.remove('hidden'); }
+        if (acUpRow) { acUpRow.classList.add('hidden'); acUpRow.classList.remove('flex'); }
+        if (acDetailEl) { acDetailEl.textContent = ''; acDetailEl.classList.add('hidden'); }
+      }
 
       // 功法專屬資源上限同步（DW_LIBRARY 資源表；青囊金針築基期 6/7/8/9）
       const matchedClass = cultivationClasses.find(c => c.name === (char.class || '').trim());

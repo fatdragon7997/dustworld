@@ -4619,6 +4619,7 @@ if (!matchedClass) {
     let playTypeInitialized = false;
     let playHistoryPinned = true;
     let playHistoryJustOpened = false;
+    let playRoomsLoading = false;
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
     function playIsDiceMsg(m) {
@@ -4690,70 +4691,42 @@ if (!matchedClass) {
     }
     function playLastMessageText(room) {
       const lm = room && room.lastMessage;
-      if (!lm) return '尚無對白';
+      if (!lm) return '尚無對白，撳入場景開場。';
       if (typeof lm === 'string') return lm;
-      return ((lm.speakerName ? lm.speakerName + '：' : '') + (lm.text || '')) || '尚無對白';
+      return ((lm.speakerName ? lm.speakerName + '：' : '') + (lm.text || '')) || '尚無對白，撳入場景開場。';
     }
-    // 房卡「新」徽章：本機記錄上次入房時嘅成員同最新對白時間；
-    // 之後新加入嘅成員、或者有未讀新對白嘅講者，頭像會有紅色「新」，入房即清除。
-    function playRoomSeenKey(roomId) {
-      return 'dustworldRoomSeen:' + (currentPlayerName || '').trim().toLowerCase() + ':' + roomId;
-    }
-    function playRoomSeen(roomId) {
-      try { return JSON.parse(localStorage.getItem(playRoomSeenKey(roomId)) || 'null'); } catch (e) { return null; }
-    }
-    function playMarkRoomSeen(room) {
-      if (!room) return;
-      try {
-        const lm = room.lastMessage;
-        const lastAt = lm && lm.createdAt ? Number(lm.createdAt) : 0;
-        localStorage.setItem(playRoomSeenKey(room.id), JSON.stringify({
-          visitedAt: Date.now(),
-          memberIds: playMemberList(room).map(m => String(m.id)),
-          lastMessageAt: Math.max(lastAt, playMessages.reduce((mx, m) => Math.max(mx, Number(m.createdAt) || 0), 0))
-        }));
-      } catch (e) {}
-    }
-    function playRoomNewMemberIds(room) {
-      const members = playMemberList(room);
-      const seen = playRoomSeen(room.id);
-      const out = new Set();
-      if (!seen) {
-        // 未入過呢間房：全部成員標「新」（同 Muse 版截圖一致），入房後清除
-        members.forEach(m => out.add(String(m.id)));
-        return out;
-      }
-      const seenIds = new Set((seen.memberIds || []).map(String));
-      members.forEach(m => { if (!seenIds.has(String(m.id))) out.add(String(m.id)); });
-      const lm = room.lastMessage;
-      const lastAt = lm && lm.createdAt ? Number(lm.createdAt) : 0;
-      if (lastAt > (Number(seen.lastMessageAt) || 0) && lm && lm.speakerName) {
-        const speaker = members.find(m => m.name === lm.speakerName);
-        if (speaker) out.add(String(speaker.id));
-      }
-      return out;
-    }
-    function playMemberAvatarsHtml(room, members) {
-      const newIds = playRoomNewMemberIds(room);
+    // 成員頭像（跟 Muse 版）：最多5個、24px圓形、金邊、重疊6px；
+    // 有頭像用相片，無頭像用角色色底＋姓名首字（「新角色」即紅底「新」）
+    function playMemberAvatarsHtml(members) {
       const shown = members.slice(0, 5);
-      let h = '<span class="flex items-center shrink-0" style="margin-left:2px">';
+      let h = '<span class="flex items-center shrink-0">';
       shown.forEach((m, i) => {
         const c = playCharById(m.id);
         const img = c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar
           : (c && c.fullBody ? c.fullBody : null);
-        const initial = escapeHtml((m.name || '角').slice(0, 1));
-        h += '<span title="' + escapeHtml(m.name || '') + '" class="relative inline-flex items-center justify-center rounded-full overflow-hidden border-2 border-ink-900 bg-gradient-to-br from-jade-700 to-ink-800 text-parchment-100 font-bold" ' +
-          'style="width:34px;height:34px;font-size:14px;' + (i ? 'margin-left:-10px;' : '') + 'z-index:' + (shown.length - i) + '">' +
-          (img ? '<img src="' + escapeHtml(img) + '" alt="' + escapeHtml(m.name || '') + '" class="w-full h-full object-cover" />' : initial) +
-          (newIds.has(String(m.id))
-            ? '<span class="absolute inset-0 flex items-center justify-center rounded-full text-white font-bold" style="background:rgba(200,40,30,.88);font-size:13px">新</span>'
-            : '') +
+        const bg = (c && c.color) || '#405a7d';
+        h += '<span title="' + escapeHtml(m.name || '') + '" class="relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0" ' +
+          'style="width:24px;height:24px;border:1px solid rgba(201,158,54,.6);background:' + escapeHtml(bg) + ';' + (i ? 'margin-left:-6px;' : '') + '">' +
+          (img ? '<img src="' + escapeHtml(img) + '" alt="' + escapeHtml(m.name || '') + '" class="w-full h-full object-cover" />'
+               : '<span class="font-bold" style="font-size:11px;color:#f3e5c3">' + escapeHtml((m.name || '角').slice(0, 1)) + '</span>') +
           '</span>';
       });
-      if (members.length > shown.length) {
-        h += '<span class="relative inline-flex items-center justify-center rounded-full border-2 border-ink-900 bg-ink-800 text-gold-300 font-bold" style="width:34px;height:34px;font-size:11px;margin-left:-10px">+' + (members.length - shown.length) + '</span>';
-      }
       return h + '</span>';
+    }
+    function playMemberCheckRowsHtml(attr, checkedIds) {
+      if (!roster.length) return '<div class="text-sm text-parchment-300/75">角色庫尚無角色，可先建立場景，之後再加入成員。</div>';
+      return '<div class="space-y-1.5">' + roster.map(c => {
+        const checked = checkedIds.includes(String(c.id));
+        const img = c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : (c.fullBody || null);
+        return '<label class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 cursor-pointer border ' +
+          (checked ? 'border-gold-500/70 bg-gold-500/10' : 'border-gold-500/20 bg-ink-950/80') + '">' +
+          '<span class="inline-flex items-center justify-center rounded-full overflow-hidden shrink-0" style="width:32px;height:32px;border:1px solid rgba(201,158,54,.6);background:' + escapeHtml(c.color || '#405a7d') + '">' +
+          (img ? '<img src="' + escapeHtml(img) + '" alt="" class="w-full h-full object-cover" />'
+               : '<span class="font-bold text-parchment-100" style="font-size:13px">' + escapeHtml((c.name || '角').slice(0, 1)) + '</span>') + '</span>' +
+          '<span class="flex-1 min-w-0 truncate text-sm">' + escapeHtml(c.name) + '</span>' +
+          (c.ownerPlayer ? '<span class="text-[11px] px-1.5 py-0.5 rounded border border-gold-500/40 text-gold-300">' + escapeHtml(c.ownerPlayer) + '</span>' : '') +
+          '<input type="checkbox" data-' + attr + ' value="' + escapeHtml(c.id) + '" onchange="renderPlay()" ' + (checked ? 'checked ' : '') + 'class="accent-jade-500 w-4 h-4" /></label>';
+      }).join('') + '</div>';
     }
     function playTimeText(v) {
       if (!v) return '';
@@ -4934,11 +4907,13 @@ if (!matchedClass) {
       const root = document.getElementById('play-root');
       if (!root) return;
       if (!currentPlayerName) { playError = '請先輸入玩家名字'; renderPlay(); return; }
+      playRoomsLoading = true; renderPlay();
       try {
-        const body = await cloudApiRequest('/api/dustworld/rooms', 'GET', undefined, '聊天室讀取');
+        const body = await cloudApiRequest('/api/dustworld/rooms', 'GET', undefined, '場景讀取');
         playRooms = Array.isArray(body.rooms) ? body.rooms : [];
         playError = '';
       } catch (e) { playError = e.message || String(e); }
+      playRoomsLoading = false;
       renderPlay();
     }
     async function refreshPlayScene(forceRender) {
@@ -4967,7 +4942,6 @@ if (!matchedClass) {
     window.enterPlayRoom = async function(roomId) {
       const room = playRooms.find(r => String(r.id) === String(roomId));
       if (!room) return;
-      playMarkRoomSeen(room);
       playRoom = room; playMode = 'scene'; playMessages = []; playLastSnapshot = '';
       playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
       stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
@@ -4978,7 +4952,6 @@ if (!matchedClass) {
       startPlayPolling();
     };
     window.leavePlayRoom = function() {
-      playMarkRoomSeen(playRoom);
       stopPlayPolling();
       disconnectPlaySocket();
       stopPlayTypewriter(); playTypeInitialized = false;
@@ -4998,15 +4971,16 @@ if (!matchedClass) {
     window.togglePlayEditor = function() { playEditorOpen = !playEditorOpen; renderPlay(true); };
     window.togglePlayManage = function(roomId) {
       playManageOpenId = String(playManageOpenId) === String(roomId) ? null : roomId;
+      window.__playManageRoomId = String(roomId); window.__playManageName = undefined;
       renderPlay();
     };
     window.savePlayManage = async function(roomId) {
       const nameEl = document.getElementById('play-manage-name');
       const name = nameEl ? nameEl.value.trim() : '';
-      if (!name) { showToast('請輸入房名'); return; }
+      if (!name) { showToast('請輸入場景名稱。'); return; }
       try {
         await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId), 'PATCH',
-          { name, memberCharacterIds: playCheckedIds('play-manage-member') }, '管理聊天室');
+          { name, memberCharacterIds: playCheckedIds('play-manage-member') }, '管理場景');
         playManageOpenId = null;
         loadPlayRooms();
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
@@ -5021,10 +4995,10 @@ if (!matchedClass) {
     window.createPlayRoom = async function() {
       const nameEl = document.getElementById('play-new-room-name');
       const name = nameEl ? nameEl.value.trim() : '';
-      if (!name) { showToast('請輸入房名'); return; }
+      if (!name) { showToast('請輸入場景名稱。'); return; }
       try {
         const body = await cloudApiRequest('/api/dustworld/rooms', 'POST', { name, memberCharacterIds: playCheckedIds('play-create-member') }, '建立場景');
-        playCreateOpen = false;
+        playCreateOpen = false; window.__playNewRoomName = '';
         await loadPlayRooms();
         if (body.room && body.room.id) enterPlayRoom(body.room.id);
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
@@ -5047,9 +5021,9 @@ if (!matchedClass) {
     };
     window.deletePlayRoom = async function(roomId) {
       const room = playRooms.find(r => String(r.id) === String(roomId));
-      if (!confirm('確定刪除聊天室「' + (room ? room.name : '') + '」？')) return;
+      if (!confirm('確定刪除場景「' + (room ? room.name : '') + '」？')) return;
       try {
-        await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId), 'DELETE', undefined, '刪除聊天室');
+        await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId), 'DELETE', undefined, '刪除場景');
         loadPlayRooms();
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
     };
@@ -5285,44 +5259,65 @@ if (!matchedClass) {
       const gm = isGMUser();
       let h = '';
       if (playMode === 'list' || !playRoom) {
-        h += '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-gold-500/20 pb-4">' +
-          '<div><h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-comments text-jade-400 mr-2"></i>跑團</h2>' +
-          '<p class="text-xs sm:text-sm text-parchment-300/75 mt-1">只顯示你已被加入的聊天室。</p></div>' +
-          (gm ? '<button onclick="togglePlayCreate()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm shadow"><i class="fa-solid fa-plus mr-1"></i>建立場景</button>' : '') +
+        h += '<div class="flex flex-wrap items-start justify-between gap-3">' +
+          '<div><h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-khanda text-jade-400 mr-2"></i>跑團</h2>' +
+          '<p class="text-xs text-parchment-300/70 mt-0.5">場景列表・只顯示你已被加入的場景</p>' +
+          '<p class="text-xs sm:text-sm text-parchment-300/75 mt-2">' +
+          (gm ? '你建立或已被加入的場景。撳入場景開始跑團；每個場景的背景、企位角色與對白各自獨立。'
+              : '你已被加入的場景。撳入場景，以自己角色發言。') + '</p></div>' +
+          (gm ? '<button onclick="togglePlayCreate()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm shadow shrink-0"><i class="fa-solid fa-plus mr-1"></i>建立場景</button>' : '') +
           '</div>';
-        if (playError) h += '<div class="dao-card rounded-2xl p-4 text-sm text-red-300">' + escapeHtml(playError) + ' <button onclick="loadPlayRooms()" class="ml-2 px-3 py-1 rounded bg-ink-800 text-gold-300 font-bold">重試</button></div>';
         if (gm && playCreateOpen) {
           h += '<div class="dao-card rounded-2xl p-4 space-y-3"><div class="font-bold text-gold-300">建立場景</div>' +
-            '<input id="play-new-room-name" placeholder="房名" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" />' +
-            '<div class="text-xs text-jade-300 font-bold">加入玩家角色</div><div class="flex flex-wrap gap-2">' +
-            roster.map(c => '<label class="flex items-center gap-1.5 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm"><input type="checkbox" data-play-create-member value="' + escapeHtml(c.id) + '" class="accent-jade-500" />' + escapeHtml(c.name) + '<span class="text-[11px] text-parchment-300/60">（' + escapeHtml(c.ownerPlayer || '') + '）</span></label>').join('') +
-            '</div><button onclick="createPlayRoom()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">建立場景</button></div>';
+            '<label class="block text-sm">場景名稱 *<input id="play-new-room-name" oninput="window.__playNewRoomName=this.value" value="' + escapeHtml(window.__playNewRoomName || '') + '" placeholder="例如：主線房、支線・坊市夜話" class="mt-1 w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" /></label>' +
+            '<div><div class="text-sm font-bold text-jade-300">成員角色</div>' +
+            '<p class="text-xs text-parchment-300/70 mt-0.5 mb-2">被加入的角色先見到、入到呢個場景，並且只可用該角色發言；移除成員即失去入場資格並離開企位。</p>' +
+            playMemberCheckRowsHtml('play-create-member', playCheckedIds('play-create-member')) + '</div>' +
+            '<div class="flex justify-end gap-2"><button onclick="togglePlayCreate()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
+            '<button onclick="createPlayRoom()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">建立並進入</button></div></div>';
         }
-        if (!playRooms.length && !playError) h += '<div class="dao-card rounded-2xl p-10 text-center text-parchment-300/75">尚無你已加入的聊天室' + (gm ? '，撳「建立場景」開第一個場景。' : '，等主持人加你入房。') + '</div>';
-        h += '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' + playRooms.map(room => {
-          const members = playMemberList(room);
-          let card = '<div class="dao-card rounded-2xl p-4 space-y-2">' +
-            '<div class="flex items-start justify-between gap-2"><button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="text-left font-calligraphy text-2xl text-gold-300 hover:text-jade-300">' + escapeHtml(room.name || '未命名房間') + '</button>' +
-            '<span class="text-[11px] text-parchment-300/60 whitespace-nowrap">' + escapeHtml(playTimeText(room.updatedAt)) + '</span></div>' +
-            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="block w-full text-left text-sm text-parchment-200/85 truncate">' + escapeHtml(playLastMessageText(room)) + '</button>' +
-            '<div class="flex items-center justify-between gap-2 pt-1">' +
-              '<span class="flex items-center gap-2 min-w-0"><span class="text-sm text-parchment-200/90 whitespace-nowrap"><i class="fa-solid fa-users text-gold-400 mr-1.5"></i>' + members.length + ' 位成員</span>' +
-              playMemberAvatarsHtml(room, members) +
-              '<span class="text-xs text-jade-300/80 truncate hidden sm:inline">' + (members.length ? members.map(m => escapeHtml(m.name)).join('、') : '未有成員') + '</span></span>' +
-              '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="shrink-0 text-sm font-bold text-gold-300 hover:text-jade-300">再進入 <i class="fa-solid fa-arrow-right text-xs"></i></button>' +
+        if (playRoomsLoading && !playRooms.length) {
+          h += '<div class="dao-card rounded-2xl p-10 text-center text-parchment-300/75">載入場景中…</div>';
+        } else if (playError && !playRooms.length) {
+          h += '<div class="dao-card rounded-2xl p-10 text-center space-y-3"><div class="text-parchment-200">載入場景失敗，請檢查網絡後再試。</div>' +
+            '<button onclick="loadPlayRooms()" class="px-4 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 font-bold text-sm">重新載入</button></div>';
+        } else if (!playRooms.length) {
+          h += '<div class="rounded-2xl border border-dashed border-gold-500/40 p-10 text-center space-y-2">' +
+            '<div class="text-gold-400 text-2xl"><i class="fa-regular fa-comments"></i></div>' +
+            '<div class="font-bold text-parchment-100">未有場景</div>' +
+            '<p class="text-sm text-parchment-300/75">' + (gm
+              ? '建立第一個場景，加入玩家角色成員，之後撳入場景開始跑團。'
+              : '你尚未被加入任何場景。請等主持人把你的角色加入場景，之後會在這裏出現。') + '</p>' +
+            (gm ? '<button onclick="togglePlayCreate()" class="mt-1 px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm"><i class="fa-solid fa-plus mr-1"></i>建立場景</button>' : '') +
             '</div>';
-          if (gm) {
-            card += '<div class="flex flex-wrap gap-1.5 pt-1">' +
-              '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="px-3 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">✎ 管理</button></div>';
-            if (String(playManageOpenId) === String(room.id)) {
-              const memberIds = (room.memberCharacterIds || members.map(m => m.id)).map(String);
-              card += '<div class="pt-2 space-y-2 border-t border-gold-500/20"><div class="font-bold text-gold-300 text-sm">管理聊天室</div>' +
-                '<input id="play-manage-name" value="' + escapeHtml(room.name || '') + '" placeholder="房名" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" />' +
-                '<div class="text-xs text-jade-300 font-bold">成員角色</div><div class="flex flex-wrap gap-2">' +
-                roster.map(c => '<label class="flex items-center gap-1.5 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm"><input type="checkbox" data-play-manage-member value="' + escapeHtml(c.id) + '"' + (memberIds.includes(String(c.id)) ? ' checked' : '') + ' class="accent-jade-500" />' + escapeHtml(c.name) + '<span class="text-[11px] text-parchment-300/60">（' + escapeHtml(c.ownerPlayer || '') + '）</span></label>').join('') +
-                '</div><div class="flex flex-wrap gap-2"><button onclick="savePlayManage(\'' + escapeHtml(room.id) + '\')" class="px-4 py-1.5 rounded-lg bg-jade-600 text-white text-xs font-bold">保存</button>' +
-                '<button onclick="deletePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-4 py-1.5 rounded-lg bg-ink-800 text-red-300 text-xs font-bold">刪除聊天室</button></div></div>';
-            }
+        }
+        if (playError && playRooms.length) h += '<div class="dao-card rounded-2xl p-3 text-sm text-red-300">' + escapeHtml(playError) + ' <button onclick="loadPlayRooms()" class="ml-2 px-3 py-1 rounded bg-ink-800 text-gold-300 font-bold">重新載入</button></div>';
+        h += '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + playRooms.map(room => {
+          const members = playMemberList(room);
+          let card = '<div class="dao-card rounded-2xl p-4 relative">' +
+            (gm ? '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold z-10">✎ 管理</button>' : '') +
+            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" aria-label="進入場景：' + escapeHtml(room.name || '') + '" class="block w-full text-left space-y-2 rounded-xl hover:bg-white/5 -m-1 p-1">' +
+            '<span class="flex items-center gap-2 pr-16"><span class="font-serif text-xl font-bold text-parchment-100 truncate">' + escapeHtml(room.name || '未命名場景') + '</span>' +
+            (gm ? '<span class="shrink-0 text-[11px] font-bold text-white px-1.5 py-0.5 rounded" style="background:#c0392b">我建立</span>'
+                : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') + '</span>' +
+            '<span class="flex items-center gap-1.5 text-sm text-parchment-200/90 min-w-0">' +
+              '<i class="fa-solid fa-users text-gold-400" style="font-size:15px"></i><span class="whitespace-nowrap">' + members.length + ' 位成員</span>' +
+              playMemberAvatarsHtml(members) +
+              '<span class="text-xs text-jade-300/80 truncate">' + (members.length ? members.map(m => escapeHtml(m.name)).join('、') : '未加入成員') + '</span></span>' +
+            '<span class="block text-sm text-parchment-200/85 overflow-hidden" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5rem">' + escapeHtml(playLastMessageText(room)) + '</span>' +
+            '<span class="flex items-center justify-between text-xs"><span class="text-parchment-300/60">更新於 ' + escapeHtml(playTimeText(room.updatedAt)) + '</span>' +
+            '<span class="text-gold-300 font-semibold">進入 <i class="fa-solid fa-chevron-right" style="font-size:11px"></i></span></span>' +
+            '</button>';
+          if (gm && String(playManageOpenId) === String(room.id)) {
+            const memberIds = (room.memberCharacterIds || members.map(m => m.id)).map(String);
+            card += '<div class="mt-3 pt-3 space-y-3 border-t border-gold-500/20"><div class="font-bold text-gold-300 text-sm">管理場景：' + escapeHtml(room.name || '') + '</div>' +
+              '<label class="block text-sm">場景名稱 *<input id="play-manage-name" oninput="window.__playManageName=this.value" value="' + escapeHtml(window.__playManageName !== undefined && window.__playManageRoomId === String(room.id) ? window.__playManageName : (room.name || '')) + '" placeholder="例如：主線房、支線・坊市夜話" class="mt-1 w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" /></label>' +
+              '<div><div class="text-sm font-bold text-jade-300">成員角色</div>' +
+              '<p class="text-xs text-parchment-300/70 mt-0.5 mb-2">被加入的角色先見到、入到呢個場景，並且只可用該角色發言；移除成員即失去入場資格並離開企位。</p>' +
+              playMemberCheckRowsHtml('play-manage-member', playCheckedIds('play-manage-member').length ? playCheckedIds('play-manage-member') : memberIds) + '</div>' +
+              '<div class="flex flex-wrap justify-between gap-2"><button onclick="deletePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-4 py-2 rounded-lg bg-ink-800 text-red-300 text-sm font-bold">刪除場景</button>' +
+              '<span class="flex gap-2"><button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
+              '<button onclick="savePlayManage(\'' + escapeHtml(room.id) + '\')" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">儲存場景</button></span></div></div>';
           }
           return card + '</div>';
         }).join('') + '</div>';
@@ -5332,7 +5327,7 @@ if (!matchedClass) {
       // 房間內
       const latest = playMessages.length ? playMessages[playMessages.length - 1] : null;
       h += '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div class="flex items-center gap-2"><button onclick="leavePlayRoom()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm font-semibold"><i class="fa-solid fa-arrow-left text-gold-400 mr-1"></i>聊天室列表</button>' +
+        '<div class="flex items-center gap-2"><button onclick="leavePlayRoom()" class="px-3 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-parchment-300/20 text-parchment-200 text-xs sm:text-sm font-semibold"><i class="fa-solid fa-arrow-left text-gold-400 mr-1"></i>返回場景列表</button>' +
         '<span class="font-calligraphy text-2xl text-gold-300">' + escapeHtml(playRoom.name || '') + '</span></div>' +
         '<div class="flex flex-wrap gap-1.5">' +
         (playMode === 'scene'

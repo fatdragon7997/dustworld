@@ -590,24 +590,30 @@
 
 
     /* 名牌 / 跑團 */
-    /* 場景立繪：五個位共用同一框高，大半身（腰上）；框底沉入對話框後面約 3.5rem，
-       人物由 fitPlayPortraits 量度人物範圍後放大裁切，唔再成身塞入格 */
-    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 56px);
-      width:clamp(160px,26vw,340px);height:min(80%,610px);pointer-events:none;transition:filter .35s,transform .35s}
-    .play-scene[data-count="4"] .play-portrait{width:clamp(150px,23vw,300px);height:min(76%,570px)}
-    .play-scene[data-count="5"] .play-portrait{width:clamp(140px,21vw,270px);height:min(72%,540px)}
+    /* 場景立繪：五個位共用同一框高，大半身（腰上）；框底沉入對話框後面，
+       人物由 fitPlayPortraits 量度人物範圍後放大裁切，唔再成身塞入格。
+       2026-12-16 Wong：立繪只比原截圖大少少、放低啲——框高收至約七成、框底再沉深啲 */
+    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 72px);
+      width:clamp(120px,19vw,250px);height:min(56%,430px);pointer-events:none;transition:filter .35s,transform .35s}
+    .play-scene[data-count="4"] .play-portrait{width:clamp(115px,17vw,220px);height:min(53%,400px)}
+    .play-scene[data-count="5"] .play-portrait{width:clamp(105px,15.5vw,200px);height:min(50%,380px)}
+    @media (max-width:640px){
+      .play-portrait{width:clamp(92px,30vw,150px);height:min(52%,360px)}
+      .play-scene[data-count="4"] .play-portrait{width:clamp(84px,26vw,132px);height:min(50%,340px)}
+      .play-scene[data-count="5"] .play-portrait{width:clamp(76px,23vw,118px);height:min(48%,320px)}
+    }
     .play-portrait-frame{position:absolute;inset:0;overflow:hidden;
       -webkit-mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       -webkit-mask-composite:source-in;
       mask-image:linear-gradient(to bottom,#000 93%,transparent 100%),linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
       mask-composite:intersect}
     .play-portrait-frame img{position:absolute;max-width:none;display:block}
-    .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;
+    .play-seal-plate{position:absolute;left:50%;transform:translateX(-50%);bottom:80px;
       width:min(46%,150px);height:62%;display:flex;align-items:center;justify-content:center;
       writing-mode:vertical-rl;letter-spacing:.35em;font-family:'Ma Shan Zheng',cursive;font-size:32px;color:#f5d782;
       background:linear-gradient(180deg,rgba(16,56,46,.88),rgba(10,12,14,.92));border:2px solid rgba(230,190,90,.65);border-radius:12px;
       box-shadow:0 10px 28px rgba(0,0,0,.5)}
-    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2;
+    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:82px;white-space:nowrap;z-index:2;
       background:rgba(0,0,0,.62);border:1px solid rgba(230,190,90,.5);color:#f5d782;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
     .play-grid-board{position:relative;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(10,1fr);
       aspect-ratio:14/10;background:linear-gradient(180deg,#12211d,#0a0c0e);border:1px solid rgba(201,158,54,.4);border-radius:12px;overflow:hidden}

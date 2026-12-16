@@ -1369,7 +1369,12 @@
       </div>
       <div class="space-y-2">
         <label class="text-xs text-jade-300 block">玩家名字 / 暱稱</label>
-        <input type="text" id="player-name-input" onkeydown="if(event.key==='Enter') confirmPlayerLogin()" placeholder="請輸入你的玩家名字..." class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+        <input type="text" id="player-name-input" oninput="onPlayerNameInput()" onkeydown="if(event.key==='Enter') confirmPlayerLogin()" placeholder="請輸入你的玩家名字..." class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+      </div>
+      <div id="host-password-wrap" class="space-y-2 hidden">
+        <label class="text-xs text-jade-300 block">主持人密碼</label>
+        <input type="password" id="host-password-input" autocomplete="current-password" onkeydown="if(event.key==='Enter') confirmPlayerLogin()" placeholder="請輸入主持人密碼..." class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+        <p id="host-password-error" class="hidden text-xs text-red-400"></p>
       </div>
       <div class="flex justify-end gap-2.5 pt-2">
         <button id="btn-cancel-player-login" onclick="closePlayerLoginModal()" class="hidden px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">取消</button>
@@ -1446,6 +1451,12 @@
     let cloudPollTimer = null;
 
     let currentPlayerName = localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '';
+    // 主持人 dragon 密碼保護：登入驗證後由伺服器發簽名 token（30 天），
+    // 存 localStorage 並隨 API 請求以 Authorization header 送出。
+    const HOST_TOKEN_STORAGE_KEY = 'xianxia_host_token_v1';
+    let hostToken = localStorage.getItem(HOST_TOKEN_STORAGE_KEY) || '';
+    let hostReauthPrompted = false;
+    let hostLoginInFlight = false;
     let roster = [];
     let activeCharacterId = null;
     let isSheetEditing = false;
@@ -1470,8 +1481,38 @@
     let activeClassId = 'class_jiaolong';
     let currentArtFilter = 'ALL';
 
+    function isHostName(name) {
+      return (name || '').trim().toLowerCase() === GM_PLAYER_NAME;
+    }
+
+    function hasHostToken() {
+      if (!hostToken) return false;
+      try {
+        const payload = hostToken.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+        const data = JSON.parse(atob(payload + '='.repeat((4 - (payload.length % 4)) % 4)));
+        return Number(data.exp) > Date.now();
+      } catch { return false; }
+    }
+
+    function clearHostToken() {
+      hostToken = '';
+      localStorage.removeItem(HOST_TOKEN_STORAGE_KEY);
+    }
+
+    // 未經密碼驗證的 dragon（包括舊版保存的登入狀態）不算主持人。
     function isGMUser() {
-      return (currentPlayerName || '').trim().toLowerCase() === GM_PLAYER_NAME;
+      return isHostName(currentPlayerName) && hasHostToken();
+    }
+
+    function handleHostAuthRequired() {
+      clearHostToken();
+      updatePlayerHeaderUI();
+      renderSyncStatus();
+      if (!hostReauthPrompted) {
+        hostReauthPrompted = true;
+        openPlayerLoginModal();
+        showHostPasswordError('主持人登入已失效，請重新輸入密碼');
+      }
     }
 
     // --- Default Cultivation Classes & Arts (蛟龍拳法完整預設資料庫) ---
@@ -1666,20 +1707,33 @@
 
     async function cloudApiRequest(path, method, obj, label) {
       if (!currentPlayerName) throw new Error('請先輸入玩家名字');
+      if (isHostName(currentPlayerName) && !hasHostToken()) {
+        handleHostAuthRequired();
+        throw new Error('主持人身份需要密碼驗證');
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), SYNC_WRITE_TIMEOUT_MS);
       try {
+        const headers = {
+          'Content-Type': 'application/json',
+          'x-player-name': encodeURIComponent(currentPlayerName)
+        };
+        if (isHostName(currentPlayerName) && hostToken) {
+          headers['Authorization'] = 'Bearer ' + hostToken;
+        }
         const resp = await fetch(CLOUD_API_BASE + path, {
           method,
-          headers: {
-            'Content-Type': 'application/json',
-            'x-player-name': encodeURIComponent(currentPlayerName)
-          },
+          headers,
           body: obj === undefined ? undefined : JSON.stringify(sanitizeForCloud(cloneData(obj))),
           signal: controller.signal
         });
         const body = await resp.json().catch(() => ({}));
-        if (!resp.ok) throw new Error(label + '失敗（' + resp.status + (body.error ? '：' + body.error : '') + '）');
+        if (!resp.ok) {
+          if (body.code === 'host_auth_required' && isHostName(currentPlayerName)) {
+            handleHostAuthRequired();
+          }
+          throw new Error(label + '失敗（' + resp.status + (body.error ? '：' + body.error : '') + '）');
+        }
         return body;
       } catch (err) {
         if (err && err.name === 'AbortError') throw new Error(label + '逾時');
@@ -3947,11 +4001,32 @@ if (!matchedClass) {
     }
 
     // --- Player Login & Identity ---
+    function syncHostPasswordField() {
+      const name = document.getElementById('player-name-input').value;
+      document.getElementById('host-password-wrap').classList.toggle('hidden', !isHostName(name));
+    }
+
+    function showHostPasswordError(msg) {
+      const el = document.getElementById('host-password-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      document.getElementById('host-password-wrap').classList.remove('hidden');
+    }
+
+    window.onPlayerNameInput = function() {
+      document.getElementById('host-password-error').classList.add('hidden');
+      syncHostPasswordField();
+    };
+
     window.openPlayerLoginModal = function() {
       document.getElementById('player-name-input').value = currentPlayerName;
-      if (currentPlayerName) {
-        document.getElementById('btn-cancel-player-login').classList.remove('hidden');
-      }
+      document.getElementById('host-password-input').value = '';
+      document.getElementById('host-password-error').classList.add('hidden');
+      syncHostPasswordField();
+      // 未驗證的 dragon 不可取消繞過：要輸入密碼，或改用其他玩家名字進入。
+      const unverifiedHost = isHostName(currentPlayerName) && !hasHostToken();
+      document.getElementById('btn-cancel-player-login').classList.toggle(
+        'hidden', !currentPlayerName || unverifiedHost);
       document.getElementById('player-login-modal').classList.remove('hidden');
       document.getElementById('player-login-modal').classList.add('flex');
     };
@@ -3961,12 +4036,52 @@ if (!matchedClass) {
       document.getElementById('player-login-modal').classList.remove('flex');
     };
 
-    window.confirmPlayerLogin = function() {
+    window.confirmPlayerLogin = async function() {
       const name = document.getElementById('player-name-input').value.trim();
       if (!name) {
         showToast('請先輸入玩家名字！');
         return;
       }
+      if (isHostName(name)) {
+        // 主持人 dragon（任何大小寫）必須經伺服器驗證密碼才可進入。
+        const password = document.getElementById('host-password-input').value;
+        if (!password) {
+          showHostPasswordError('請輸入主持人密碼');
+          document.getElementById('host-password-input').focus();
+          return;
+        }
+        if (hostLoginInFlight) return;
+        hostLoginInFlight = true;
+        try {
+          const resp = await fetch(CLOUD_API_BASE + '/api/dustworld/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, password })
+          });
+          const body = await resp.json().catch(() => ({}));
+          if (!resp.ok || !body.token) {
+            showHostPasswordError(body.error || '主持人密碼不正確，請重試');
+            document.getElementById('host-password-input').select();
+            return;
+          }
+          hostToken = body.token;
+          localStorage.setItem(HOST_TOKEN_STORAGE_KEY, hostToken);
+          hostReauthPrompted = false;
+          finishPlayerLogin('dragon');
+        } catch (err) {
+          showHostPasswordError('無法連接伺服器驗證密碼，請稍後再試');
+        } finally {
+          hostLoginInFlight = false;
+        }
+        return;
+      }
+      // 切換為普通玩家：清走主持人 token。
+      clearHostToken();
+      hostReauthPrompted = false;
+      finishPlayerLogin(name);
+    };
+
+    function finishPlayerLogin(name) {
       currentPlayerName = name;
       localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name);
       rosterFilterMode = isGMUser() ? 'all' : 'mine'; // 切換玩家名後：主持人預設全部，普通玩家只見自己
@@ -4506,7 +4621,7 @@ if (!matchedClass) {
 
     async function bootCloudSync(forceDocs) {
       if (cloudBootInFlight) return;
-      if (!currentPlayerName) {
+      if (!currentPlayerName || (isHostName(currentPlayerName) && !hasHostToken())) {
         renderSyncStatus();
         return;
       }
@@ -4538,7 +4653,12 @@ if (!matchedClass) {
       loadLocalBackup();
       mergeDwTechniquesIntoClasses();
       updatePlayerHeaderUI();
-      if (currentPlayerName) closePlayerLoginModal();
+      if (currentPlayerName && !(isHostName(currentPlayerName) && !hasHostToken())) {
+        closePlayerLoginModal();
+      } else if (currentPlayerName) {
+        // 舊版保存的 dragon 登入狀態必須重新輸入密碼驗證。
+        openPlayerLoginModal();
+      }
       renderRosterLibrary();
       renderClassesLibrary();
       renderSyncStatus();

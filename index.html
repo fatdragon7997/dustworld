@@ -4694,6 +4694,67 @@ if (!matchedClass) {
       if (typeof lm === 'string') return lm;
       return ((lm.speakerName ? lm.speakerName + '：' : '') + (lm.text || '')) || '尚無對白';
     }
+    // 房卡「新」徽章：本機記錄上次入房時嘅成員同最新對白時間；
+    // 之後新加入嘅成員、或者有未讀新對白嘅講者，頭像會有紅色「新」，入房即清除。
+    function playRoomSeenKey(roomId) {
+      return 'dustworldRoomSeen:' + (currentPlayerName || '').trim().toLowerCase() + ':' + roomId;
+    }
+    function playRoomSeen(roomId) {
+      try { return JSON.parse(localStorage.getItem(playRoomSeenKey(roomId)) || 'null'); } catch (e) { return null; }
+    }
+    function playMarkRoomSeen(room) {
+      if (!room) return;
+      try {
+        const lm = room.lastMessage;
+        const lastAt = lm && lm.createdAt ? Number(lm.createdAt) : 0;
+        localStorage.setItem(playRoomSeenKey(room.id), JSON.stringify({
+          visitedAt: Date.now(),
+          memberIds: playMemberList(room).map(m => String(m.id)),
+          lastMessageAt: Math.max(lastAt, playMessages.reduce((mx, m) => Math.max(mx, Number(m.createdAt) || 0), 0))
+        }));
+      } catch (e) {}
+    }
+    function playRoomNewMemberIds(room) {
+      const members = playMemberList(room);
+      const seen = playRoomSeen(room.id);
+      const out = new Set();
+      if (!seen) {
+        // 未入過呢間房：全部成員標「新」（同 Muse 版截圖一致），入房後清除
+        members.forEach(m => out.add(String(m.id)));
+        return out;
+      }
+      const seenIds = new Set((seen.memberIds || []).map(String));
+      members.forEach(m => { if (!seenIds.has(String(m.id))) out.add(String(m.id)); });
+      const lm = room.lastMessage;
+      const lastAt = lm && lm.createdAt ? Number(lm.createdAt) : 0;
+      if (lastAt > (Number(seen.lastMessageAt) || 0) && lm && lm.speakerName) {
+        const speaker = members.find(m => m.name === lm.speakerName);
+        if (speaker) out.add(String(speaker.id));
+      }
+      return out;
+    }
+    function playMemberAvatarsHtml(room, members) {
+      const newIds = playRoomNewMemberIds(room);
+      const shown = members.slice(0, 5);
+      let h = '<span class="flex items-center shrink-0" style="margin-left:2px">';
+      shown.forEach((m, i) => {
+        const c = playCharById(m.id);
+        const img = c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar
+          : (c && c.fullBody ? c.fullBody : null);
+        const initial = escapeHtml((m.name || '角').slice(0, 1));
+        h += '<span title="' + escapeHtml(m.name || '') + '" class="relative inline-flex items-center justify-center rounded-full overflow-hidden border-2 border-ink-900 bg-gradient-to-br from-jade-700 to-ink-800 text-parchment-100 font-bold" ' +
+          'style="width:34px;height:34px;font-size:14px;' + (i ? 'margin-left:-10px;' : '') + 'z-index:' + (shown.length - i) + '">' +
+          (img ? '<img src="' + escapeHtml(img) + '" alt="' + escapeHtml(m.name || '') + '" class="w-full h-full object-cover" />' : initial) +
+          (newIds.has(String(m.id))
+            ? '<span class="absolute inset-0 flex items-center justify-center rounded-full text-white font-bold" style="background:rgba(200,40,30,.88);font-size:13px">新</span>'
+            : '') +
+          '</span>';
+      });
+      if (members.length > shown.length) {
+        h += '<span class="relative inline-flex items-center justify-center rounded-full border-2 border-ink-900 bg-ink-800 text-gold-300 font-bold" style="width:34px;height:34px;font-size:11px;margin-left:-10px">+' + (members.length - shown.length) + '</span>';
+      }
+      return h + '</span>';
+    }
     function playTimeText(v) {
       if (!v) return '';
       const d = new Date(v);
@@ -4906,6 +4967,7 @@ if (!matchedClass) {
     window.enterPlayRoom = async function(roomId) {
       const room = playRooms.find(r => String(r.id) === String(roomId));
       if (!room) return;
+      playMarkRoomSeen(room);
       playRoom = room; playMode = 'scene'; playMessages = []; playLastSnapshot = '';
       playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
       stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
@@ -4916,6 +4978,7 @@ if (!matchedClass) {
       startPlayPolling();
     };
     window.leavePlayRoom = function() {
+      playMarkRoomSeen(playRoom);
       stopPlayPolling();
       disconnectPlaySocket();
       stopPlayTypewriter(); playTypeInitialized = false;
@@ -5241,8 +5304,13 @@ if (!matchedClass) {
           let card = '<div class="dao-card rounded-2xl p-4 space-y-2">' +
             '<div class="flex items-start justify-between gap-2"><button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="text-left font-calligraphy text-2xl text-gold-300 hover:text-jade-300">' + escapeHtml(room.name || '未命名房間') + '</button>' +
             '<span class="text-[11px] text-parchment-300/60 whitespace-nowrap">' + escapeHtml(playTimeText(room.updatedAt)) + '</span></div>' +
-            '<div class="text-xs text-jade-300">成員：' + (members.length ? members.map(m => escapeHtml(m.name)).join('、') : '未有成員') + '</div>' +
-            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="block w-full text-left text-sm text-parchment-200/85 truncate">' + escapeHtml(playLastMessageText(room)) + '</button>';
+            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="block w-full text-left text-sm text-parchment-200/85 truncate">' + escapeHtml(playLastMessageText(room)) + '</button>' +
+            '<div class="flex items-center justify-between gap-2 pt-1">' +
+              '<span class="flex items-center gap-2 min-w-0"><span class="text-sm text-parchment-200/90 whitespace-nowrap"><i class="fa-solid fa-users text-gold-400 mr-1.5"></i>' + members.length + ' 位成員</span>' +
+              playMemberAvatarsHtml(room, members) +
+              '<span class="text-xs text-jade-300/80 truncate hidden sm:inline">' + (members.length ? members.map(m => escapeHtml(m.name)).join('、') : '未有成員') + '</span></span>' +
+              '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="shrink-0 text-sm font-bold text-gold-300 hover:text-jade-300">再進入 <i class="fa-solid fa-arrow-right text-xs"></i></button>' +
+            '</div>';
           if (gm) {
             card += '<div class="flex flex-wrap gap-1.5 pt-1">' +
               '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="px-3 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">✎ 管理</button></div>';

@@ -630,6 +630,41 @@
     }
     .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2;
       background:rgba(0,0,0,.62);border:1px solid rgba(230,190,90,.5);color:#f5d782;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
+    /* DEMO 對白框（SceneDemo）：金邊漸變底、浮起名牌、宣紙大字、打字游標 */
+    .play-dialogue{position:absolute;left:0;right:0;bottom:0;z-index:40;
+      border-top:1px solid rgba(201,158,54,.45);
+      background:linear-gradient(180deg,rgba(10,12,14,.78),rgba(10,12,14,.94));
+      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+      padding:20px 16px 16px;cursor:pointer}
+    @media (min-width:640px){.play-dialogue{padding-left:24px;padding-right:24px}}
+    .play-nameplate{position:absolute;top:-14px;left:16px;z-index:41;
+      font-family:'Ma Shan Zheng','LXGW WenKai TC',cursive;font-size:17px;line-height:1.25;
+      padding:3px 16px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.55);letter-spacing:.06em}
+    @media (min-width:640px){.play-nameplate{left:24px}}
+    .play-plate-narration{background:#9c3226;color:#fff}
+    .play-plate-npc{background:#5a3d23;color:#f3e5c3}
+    .play-plate-dice{background:#1e6b4a;color:#fff}
+    .play-plate-tonia{background:#16283f;color:#e6cd8a}
+    .play-plate-dongguo{background:#10382e;color:#a7e8c8}
+    .play-plate-char{background:#10382e;color:#e6cd8a}
+    .play-dialogue-text{color:#f6edd6;font-size:16px;line-height:1.75;min-height:3.4rem;
+      white-space:pre-wrap;word-break:break-word;font-family:'LXGW WenKai TC','Noto Serif TC',serif}
+    @media (min-width:640px){.play-dialogue-text{font-size:18px;line-height:2;min-height:3.8rem}}
+    .play-type-cursor{color:#e6cd8a;animation:playCursorBlink .8s steps(1) infinite}
+    @keyframes playCursorBlink{50%{opacity:0}}
+    .play-scene-bg{animation:playSceneZoom 45s ease-in-out infinite alternate}
+    @keyframes playSceneZoom{from{transform:scale(1)}to{transform:scale(1.08)}}
+    .play-scene-shade{position:absolute;inset:0;z-index:2;pointer-events:none;
+      background:linear-gradient(180deg,rgba(0,0,0,.38),transparent 26%,transparent 62%,rgba(0,0,0,.42))}
+    .play-scene-fog{position:absolute;left:-20%;right:-20%;height:22%;z-index:1;pointer-events:none;
+      background:radial-gradient(ellipse at 50% 50%,rgba(230,240,235,.16),transparent 70%);
+      filter:blur(10px);animation:playFogDrift 26s ease-in-out infinite alternate}
+    .play-scene-fog.fog-top{top:4%}
+    .play-scene-fog.fog-bottom{bottom:18%;animation-duration:38s}
+    @keyframes playFogDrift{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+    @media (prefers-reduced-motion:reduce){
+      .play-scene-bg,.play-scene-fog,.play-type-cursor{animation:none}
+    }
     .play-grid-board{position:relative;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(10,1fr);
       aspect-ratio:14/10;background:linear-gradient(180deg,#12211d,#0a0c0e);border:1px solid rgba(201,158,54,.4);border-radius:12px;overflow:hidden}
     .play-grid-cell{border-right:1px solid rgba(201,158,54,.16);border-bottom:1px solid rgba(201,158,54,.16)}
@@ -4576,7 +4611,75 @@ if (!matchedClass) {
     let playSocketRetry = 0;
     let playSocketTimer = null;
     let playPingTimer = null;
+    let playManageOpenId = null;
+    let playTypeTimer = null;
+    let playTypeKey = null;
+    let playTypeShown = 0;
+    let playTypeText = '';
+    let playTypeInitialized = false;
+    let playHistoryPinned = true;
+    let playHistoryJustOpened = false;
 
+    function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
+    function playIsDiceMsg(m) {
+      return !!m && (/^擲骰/.test(m.speakerName || '') || /^擲\s*d\d+/.test(m.text || ''));
+    }
+    function playPlateCls(m) {
+      if (!m || m.speakerType === 'narration') return 'play-plate-narration';
+      if (playIsDiceMsg(m)) return 'play-plate-dice';
+      if (m.speakerType === 'npc') return 'play-plate-npc';
+      if ((m.speakerName || '').includes('托妮婭')) return 'play-plate-tonia';
+      if ((m.speakerName || '').includes('東郭潾')) return 'play-plate-dongguo';
+      return 'play-plate-char';
+    }
+    function stopPlayTypewriter() {
+      if (playTypeTimer) { clearInterval(playTypeTimer); playTypeTimer = null; }
+    }
+    function completePlayTypewriter() {
+      stopPlayTypewriter();
+      const latest = playMessages.length ? playMessages[playMessages.length - 1] : null;
+      if (latest) {
+        playTypeKey = playMsgKey(latest);
+        playTypeShown = (latest.text || '').length;
+        const el = document.getElementById('play-dialogue-text');
+        if (el) el.textContent = latest.text || '';
+        const cur = document.getElementById('play-type-cursor');
+        if (cur) cur.remove();
+      }
+    }
+    window.tapPlayDialogue = function(event) {
+      if (event && event.target && event.target.closest &&
+          event.target.closest('button,input,select,label,a')) return;
+      completePlayTypewriter();
+    };
+    // DEMO 打字：新對白每30ms一字；擲骰/reduced-motion即刻全顯；入房舊對白唔重打
+    function playDialogueDisplay(latest) {
+      if (!latest) return { text: '對白尚未開始。', typing: false };
+      const full = latest.text || '';
+      const key = playMsgKey(latest);
+      const instant = playIsDiceMsg(latest) ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (instant || !playTypeInitialized) {
+        stopPlayTypewriter(); playTypeKey = key; playTypeShown = full.length; playTypeText = full;
+        return { text: full, typing: false };
+      }
+      if (key !== playTypeKey && full === playTypeText && playTypeShown > 0) {
+        playTypeKey = key; // optimistic copy confirmed by server: keep typing, don't restart
+      } else if (key !== playTypeKey) {
+        stopPlayTypewriter(); playTypeKey = key; playTypeShown = 0; playTypeText = full;
+        playTypeTimer = setInterval(() => {
+          playTypeShown++;
+          const el = document.getElementById('play-dialogue-text');
+          if (el) el.textContent = full.slice(0, playTypeShown);
+          if (playTypeShown >= full.length) {
+            stopPlayTypewriter();
+            const cur = document.getElementById('play-type-cursor');
+            if (cur) cur.remove();
+          }
+        }, 30);
+      }
+      return { text: full.slice(0, playTypeShown), typing: playTypeShown < full.length };
+    }
     function playCharById(id) { return roster.find(c => String(c.id) === String(id)) || null; }
     function playMemberList(room) {
       if (room && Array.isArray(room.members) && room.members.length) return room.members;
@@ -4787,6 +4890,12 @@ if (!matchedClass) {
         if (body.room) playRoom = body.room;
         if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [] }, body.scene);
         playMessages = Array.isArray(body.messages) ? body.messages : [];
+        if (!playTypeInitialized) {
+          const last0 = playMessages.length ? playMessages[playMessages.length - 1] : null;
+          playTypeKey = playMsgKey(last0);
+          playTypeShown = last0 ? (last0.text || '').length : 0;
+          playTypeInitialized = true;
+        }
         playApplyPending(); // optimistic sends survive a poll refresh
         playError = '';
         renderPlay(true);
@@ -4799,6 +4908,7 @@ if (!matchedClass) {
       if (!room) return;
       playRoom = room; playMode = 'scene'; playMessages = []; playLastSnapshot = '';
       playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
+      stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
       playTokens = {};
       renderPlay();
       await refreshPlayScene(true);
@@ -4808,13 +4918,36 @@ if (!matchedClass) {
     window.leavePlayRoom = function() {
       stopPlayPolling();
       disconnectPlaySocket();
+      stopPlayTypewriter(); playTypeInitialized = false;
       playRoom = null; playMode = 'list'; playMessages = [];
       loadPlayRooms();
     };
     window.setPlayMode = function(mode) { playMode = mode; renderPlay(true); };
     window.togglePlayCreate = function() { playCreateOpen = !playCreateOpen; renderPlay(); };
-    window.togglePlayHistory = function() { playHistoryOpen = !playHistoryOpen; renderPlay(true); };
+    window.togglePlayHistory = function() {
+      playHistoryOpen = !playHistoryOpen;
+      if (playHistoryOpen) { playHistoryPinned = true; playHistoryJustOpened = true; }
+      renderPlay(true);
+    };
+    window.playHistoryScroll = function(el) {
+      playHistoryPinned = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    };
     window.togglePlayEditor = function() { playEditorOpen = !playEditorOpen; renderPlay(true); };
+    window.togglePlayManage = function(roomId) {
+      playManageOpenId = String(playManageOpenId) === String(roomId) ? null : roomId;
+      renderPlay();
+    };
+    window.savePlayManage = async function(roomId) {
+      const nameEl = document.getElementById('play-manage-name');
+      const name = nameEl ? nameEl.value.trim() : '';
+      if (!name) { showToast('請輸入房名'); return; }
+      try {
+        await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId), 'PATCH',
+          { name, memberCharacterIds: playCheckedIds('play-manage-member') }, '管理聊天室');
+        playManageOpenId = null;
+        loadPlayRooms();
+      } catch (e) { showToast(escapeHtml(e.message || String(e))); }
+    };
     window.togglePlayMembersEdit = function(roomId) {
       playMembersEditId = String(playMembersEditId) === String(roomId) ? null : roomId;
       renderPlay();
@@ -5113,14 +5246,15 @@ if (!matchedClass) {
           if (gm) {
             card += '<div class="flex flex-wrap gap-1.5 pt-1">' +
               '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1 rounded-lg bg-jade-700 hover:bg-jade-600 text-white text-xs font-bold">入房</button>' +
-              '<button onclick="renamePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold">改名</button>' +
-              '<button onclick="togglePlayMembersEdit(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold">成員</button>' +
-              '<button onclick="deletePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1 rounded-lg bg-ink-800 text-red-300 text-xs font-bold">刪除</button></div>';
-            if (String(playMembersEditId) === String(room.id)) {
+              '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="px-3 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">✎ 管理</button></div>';
+            if (String(playManageOpenId) === String(room.id)) {
               const memberIds = (room.memberCharacterIds || members.map(m => m.id)).map(String);
-              card += '<div class="pt-2 space-y-2"><div class="flex flex-wrap gap-2">' +
-                roster.map(c => '<label class="flex items-center gap-1.5 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm"><input type="checkbox" data-play-edit-member value="' + escapeHtml(c.id) + '"' + (memberIds.includes(String(c.id)) ? ' checked' : '') + ' class="accent-jade-500" />' + escapeHtml(c.name) + '<span class="text-[11px] text-parchment-300/60">（' + escapeHtml(c.ownerPlayer || '') + '）</span></label>').join('') +
-                '</div><button onclick="savePlayMembers(\'' + escapeHtml(room.id) + '\')" class="px-4 py-1.5 rounded-lg bg-jade-600 text-white text-xs font-bold">保存成員</button></div>';
+              card += '<div class="pt-2 space-y-2 border-t border-gold-500/20"><div class="font-bold text-gold-300 text-sm">管理聊天室</div>' +
+                '<input id="play-manage-name" value="' + escapeHtml(room.name || '') + '" placeholder="房名" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" />' +
+                '<div class="text-xs text-jade-300 font-bold">成員角色</div><div class="flex flex-wrap gap-2">' +
+                roster.map(c => '<label class="flex items-center gap-1.5 bg-ink-950/80 border border-gold-500/25 rounded-lg px-2.5 py-1.5 text-sm"><input type="checkbox" data-play-manage-member value="' + escapeHtml(c.id) + '"' + (memberIds.includes(String(c.id)) ? ' checked' : '') + ' class="accent-jade-500" />' + escapeHtml(c.name) + '<span class="text-[11px] text-parchment-300/60">（' + escapeHtml(c.ownerPlayer || '') + '）</span></label>').join('') +
+                '</div><div class="flex flex-wrap gap-2"><button onclick="savePlayManage(\'' + escapeHtml(room.id) + '\')" class="px-4 py-1.5 rounded-lg bg-jade-600 text-white text-xs font-bold">保存</button>' +
+                '<button onclick="deletePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-4 py-1.5 rounded-lg bg-ink-800 text-red-300 text-xs font-bold">刪除聊天室</button></div></div>';
             }
           }
           return card + '</div>';
@@ -5145,8 +5279,9 @@ if (!matchedClass) {
         const speakerId = playLatestSpeakerId();
         const positions = [10, 30, 50, 70, 90];
         h += '<div class="play-scene relative rounded-2xl overflow-hidden border border-gold-500/30" data-count="' + stage.length + '" style="height:min(72dvh,720px);min-height:520px;background:radial-gradient(ellipse at 50% 30%,#1d3a34,#0a0c0e 75%)">';
-        if (playScene.background) h += '<img src="' + escapeHtml(playScene.background) + '" alt="" class="absolute inset-0 w-full h-full object-cover" />';
-        else if (typeof DW_IMG !== 'undefined' && DW_IMG['hall-desktop']) h += '<img src="' + DW_IMG['hall-desktop'] + '" alt="" class="absolute inset-0 w-full h-full object-cover opacity-70" />';
+        if (playScene.background) h += '<img src="' + escapeHtml(playScene.background) + '" alt="" class="play-scene-bg absolute inset-0 w-full h-full object-cover" />';
+        else if (typeof DW_IMG !== 'undefined' && DW_IMG['hall-desktop']) h += '<img src="' + DW_IMG['hall-desktop'] + '" alt="" class="play-scene-bg absolute inset-0 w-full h-full object-cover opacity-70" />';
+        h += '<div class="play-scene-fog fog-top"></div><div class="play-scene-fog fog-bottom"></div><div class="play-scene-shade"></div>';
         stage.forEach((cid, i) => {
           const c = playCharById(cid);
           const m = playMemberList(playRoom).find(x => String(x.id) === String(cid));
@@ -5165,13 +5300,16 @@ if (!matchedClass) {
           else h += '<div class="play-seal-plate">' + escapeHtml(name) + '</div>';
           h += '<div class="play-portrait-name">' + escapeHtml(name) + '</div></div>';
         });
-        h += '<div class="play-dialogue absolute inset-x-0 bottom-0 z-40 bg-black/78 backdrop-blur-md border-t border-gold-500/35 px-4 sm:px-6 py-4" style="background:rgba(0,0,0,.78)">' +
-          '<div class="flex items-start justify-between gap-3"><div class="min-w-0">' +
-          '<div class="font-bold text-gold-300">' + escapeHtml(latest ? (latest.speakerName || (latest.speakerType === 'narration' ? '旁白' : '角色')) : '旁白') + '</div>' +
-          '<div class="text-base sm:text-lg text-parchment-100 whitespace-pre-wrap leading-relaxed">' + escapeHtml(latest ? (latest.text || '') : '對白尚未開始。') + '</div></div>' +
-          '<button onclick="togglePlayHistory()" title="對話歷史" class="shrink-0 w-9 h-9 rounded-full bg-ink-800/90 border border-gold-500/40 text-gold-300 hover:text-white"><i class="fa-solid fa-clock-rotate-left"></i></button></div></div>';
+        const dlg = playDialogueDisplay(latest);
+        h += '<div class="play-dialogue" onclick="tapPlayDialogue(event)">' +
+          '<div class="play-nameplate ' + playPlateCls(latest) + '">' + escapeHtml(latest ? (latest.speakerName || (latest.speakerType === 'narration' ? '旁白' : '角色')) : '旁白') + '</div>' +
+          '<div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1">' +
+          '<div class="play-dialogue-text"><span id="play-dialogue-text">' + escapeHtml(dlg.text) + '</span>' +
+          (dlg.typing ? '<span id="play-type-cursor" class="play-type-cursor">▌</span>' : '') + '</div></div>' +
+          '<button onclick="togglePlayHistory()" title="對話歷史" class="shrink-0 w-9 h-9 rounded-full bg-ink-800/90 border border-gold-500/40 text-gold-300 hover:text-white"><i class="fa-solid fa-clock-rotate-left"></i></button></div>' +
+          '<div class="mt-2">' + playSpeakerBarHtml() + '</div></div>';
         if (playHistoryOpen) {
-          h += '<div class="absolute inset-x-3 top-3 bottom-28 z-50 rounded-2xl border border-gold-500/40 p-4 overflow-y-auto" style="background:rgba(10,12,14,.94)">' +
+          h += '<div id="play-history" onscroll="playHistoryScroll(this)" class="absolute inset-x-3 top-3 bottom-28 z-50 rounded-2xl border border-gold-500/40 p-4 overflow-y-auto" style="background:rgba(10,12,14,.94)">' +
             '<div class="flex items-center justify-between mb-2"><span class="font-bold text-gold-300">對話歷史</span>' +
             '<button onclick="togglePlayHistory()" class="text-parchment-300 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button></div>' +
             playMessagesHtml() + '</div>';
@@ -5191,7 +5329,6 @@ if (!matchedClass) {
             ).join('') + '</div>' +
             '<button onclick="savePlaySceneEditor()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">保存場景</button></div>';
         }
-        h += '<div class="dao-card rounded-2xl p-3">' + playSpeakerBarHtml() + '</div>';
       } else {
         // 格仔地圖：桌面左聊天右地圖，手機只聊天
         const members = playMemberList(playRoom);
@@ -5218,6 +5355,12 @@ if (!matchedClass) {
       }
       const chat = document.getElementById('play-grid-chat');
       if (chat) chat.scrollTop = chat.scrollHeight;
+      const hist = document.getElementById('play-history');
+      if (hist && (playHistoryJustOpened || playHistoryPinned)) {
+        hist.scrollTop = hist.scrollHeight;
+        requestAnimationFrame(() => { hist.scrollTop = hist.scrollHeight; });
+      }
+      playHistoryJustOpened = false;
     }
     window.setPlaySpeaker = function(v) { playSpeakerValue = v; renderPlay(true); };
     window.setPlayNpcName = function(v) { playNpcName = v; };

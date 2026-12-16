@@ -4706,6 +4706,10 @@ if (!matchedClass) {
     let playCatchup = false;
     let playProgressDecided = false;
     let playProgressSavingFor = '';
+    let playEnteringRoomId = null; // 入場景載入中（未顯示場景）
+    let playEntrySeq = 0; // 入場序號：舊／慢嘅入場回應唔可以覆蓋新狀態
+    let playRefreshSeq = 0; // refresh 序號：同上
+    let playStateVersion = 0; // socket 即時訊息／場景變更計數，refresh 期間變咗就棄舊回應
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
     function playIsDiceMsg(m) {
@@ -4995,6 +4999,7 @@ if (!matchedClass) {
       let tick = 0;
       playPollTimer = setInterval(() => {
         tick += 1;
+        if (playEnteringRoomId) return; // 入場載入中，唔好中途重繪／refresh
         if (!playRoom) {
           // 場景列表每3秒自動更新最新對白（背景分頁都照更新，返嚟即見）
           const page = document.getElementById('page-play');
@@ -5033,6 +5038,7 @@ if (!matchedClass) {
         playMessages.push(msg);
       }
       playLastSnapshot = '';
+      playStateVersion++;
       if (!playCatchup && playProgressDecided) {
         if (document.hidden) {
           // 切去背景期間有新對白：停留喺離開嗰句，返嚟重溫
@@ -5085,6 +5091,7 @@ if (!matchedClass) {
         else if (payload.type === 'scene' && payload.scene) {
           playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, payload.scene);
           playLastSnapshot = '';
+          playStateVersion++;
           renderPlay(true);
         } else if (payload.type === 'room') {
           playLastSnapshot = '';
@@ -5126,82 +5133,150 @@ if (!matchedClass) {
           /INPUT|SELECT|TEXTAREA/.test(active.tagName)) return;
       if (!playRoom) renderPlay();
     }
+    // 將伺服器場景回應（房間／場景狀態／對白／閱讀進度）套入狀態。
+    // 入場同 refresh 共用，確保第一幀已經停喺正確嗰句。
+    function playApplySceneBody(body) {
+      if (body.room) playRoom = body.room;
+      if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, body.scene);
+      const prevDisplayId = playDisplayedMessage() ? playDisplayedMessage().id : null;
+      const wasCaughtUp = playProgressDecided && !playCatchup;
+      playMessages = Array.isArray(body.messages) ? body.messages : [];
+      playApplyPending(); // optimistic sends survive a poll refresh
+      if (!playProgressDecided) {
+        // 入場決定（等新鮮數據先定）：未入過由第一句開始；離開過
+        // 停留喺當時最後一句；無未睇就直接最新一句。
+        playProgressDecided = true;
+        const seenId = body.progress ? body.progress.lastSeenMessageId : null;
+        const seenIdx = seenId
+          ? playMessages.findIndex(m => String(m.id) === String(seenId)) : -1;
+        if (playMessages.length > 1 && seenIdx < playMessages.length - 1) {
+          playDisplayIndex = seenIdx >= 0 ? seenIdx : 0;
+          playCatchup = true;
+        } else {
+          playDisplayIndex = playMessages.length - 1;
+          playCatchup = false;
+          if (playMessages.length) playSaveProgress(playMessages[playDisplayIndex].id);
+        }
+        const shown0 = playDisplayedMessage();
+        playTypeKey = playMsgKey(shown0);
+        playTypeShown = shown0 ? (shown0.text || '').length : 0;
+        playTypeInitialized = true;
+      } else if (playCatchup) {
+        const idx = prevDisplayId
+          ? playMessages.findIndex(m => String(m.id) === String(prevDisplayId)) : -1;
+        if (idx >= 0) playDisplayIndex = idx;
+        else playDisplayIndex = Math.min(playDisplayIndex, playMessages.length - 1);
+        if (playDisplayIndex >= playMessages.length - 1) playCatchup = false;
+      } else if (wasCaughtUp && playMessages.length) {
+        if (document.hidden && prevDisplayId &&
+            String(playMessages[playMessages.length - 1].id) !== String(prevDisplayId)) {
+          const idx = playMessages.findIndex(m => String(m.id) === String(prevDisplayId));
+          playDisplayIndex = idx >= 0 ? idx : playMessages.length - 1;
+          playCatchup = playDisplayIndex < playMessages.length - 1;
+        } else {
+          playDisplayIndex = playMessages.length - 1;
+          playSaveProgress(playMessages[playDisplayIndex].id);
+        }
+      }
+      if (!playTypeInitialized) {
+        const last0 = playDisplayedMessage();
+        playTypeKey = playMsgKey(last0);
+        playTypeShown = last0 ? (last0.text || '').length : 0;
+        playTypeInitialized = true;
+      }
+    }
     async function refreshPlayScene(forceRender) {
-      if (!playRoom) return;
+      if (!playRoom || playEnteringRoomId) return;
+      const roomId = playRoom.id;
+      const seq = ++playRefreshSeq;
+      const versionAtStart = playStateVersion;
       try {
-        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(playRoom.id) + '/scene', 'GET', undefined, '場景讀取');
+        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/scene', 'GET', undefined, '場景讀取');
+        // 舊／慢回應唔可以覆蓋新狀態：期間入咗第二間房、離開咗、
+        // 有更新嘅 refresh，或者 socket 已收到新訊息／場景變更，
+        // 就棄呢份回應，重新攞過最新。
+        if (seq !== playRefreshSeq || !playRoom || String(playRoom.id) !== String(roomId)) return;
+        if (versionAtStart !== playStateVersion) { refreshPlayScene(false); return; }
         const snap = JSON.stringify(body);
         if (!forceRender && snap === playLastSnapshot) return;
         playLastSnapshot = snap;
-        if (body.room) playRoom = body.room;
-        if (body.scene) playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, body.scene);
-        const prevDisplayId = playDisplayedMessage() ? playDisplayedMessage().id : null;
-        const wasCaughtUp = playProgressDecided && !playCatchup;
-        playMessages = Array.isArray(body.messages) ? body.messages : [];
-        playApplyPending(); // optimistic sends survive a poll refresh
-        if (!playProgressDecided) {
-          // 入場決定（等新鮮數據先定）：未入過由第一句開始；離開過
-          // 停留喺當時最後一句；無未睇就直接最新一句。
-          playProgressDecided = true;
-          const seenId = body.progress ? body.progress.lastSeenMessageId : null;
-          const seenIdx = seenId
-            ? playMessages.findIndex(m => String(m.id) === String(seenId)) : -1;
-          if (playMessages.length > 1 && seenIdx < playMessages.length - 1) {
-            playDisplayIndex = seenIdx >= 0 ? seenIdx : 0;
-            playCatchup = true;
-          } else {
-            playDisplayIndex = playMessages.length - 1;
-            playCatchup = false;
-            if (playMessages.length) playSaveProgress(playMessages[playDisplayIndex].id);
-          }
-          const shown0 = playDisplayedMessage();
-          playTypeKey = playMsgKey(shown0);
-          playTypeShown = shown0 ? (shown0.text || '').length : 0;
-          playTypeInitialized = true;
-        } else if (playCatchup) {
-          const idx = prevDisplayId
-            ? playMessages.findIndex(m => String(m.id) === String(prevDisplayId)) : -1;
-          if (idx >= 0) playDisplayIndex = idx;
-          else playDisplayIndex = Math.min(playDisplayIndex, playMessages.length - 1);
-          if (playDisplayIndex >= playMessages.length - 1) playCatchup = false;
-        } else if (wasCaughtUp && playMessages.length) {
-          if (document.hidden && prevDisplayId &&
-              String(playMessages[playMessages.length - 1].id) !== String(prevDisplayId)) {
-            const idx = playMessages.findIndex(m => String(m.id) === String(prevDisplayId));
-            playDisplayIndex = idx >= 0 ? idx : playMessages.length - 1;
-            playCatchup = playDisplayIndex < playMessages.length - 1;
-          } else {
-            playDisplayIndex = playMessages.length - 1;
-            playSaveProgress(playMessages[playDisplayIndex].id);
-          }
-        }
-        if (!playTypeInitialized) {
-          const last0 = playDisplayedMessage();
-          playTypeKey = playMsgKey(last0);
-          playTypeShown = last0 ? (last0.text || '').length : 0;
-          playTypeInitialized = true;
-        }
+        playApplySceneBody(body);
         playError = '';
         renderPlay(true);
       } catch (e) {
+        if (seq !== playRefreshSeq || !playRoom || String(playRoom.id) !== String(roomId)) return;
         if (forceRender) { playError = e.message || String(e); renderPlay(true); }
       }
     }
+    // 入場前預載背景同場上立繪圖，decode 完先顯示場景；
+    // 最多等 4 秒，慢圖唔可以令入場永遠卡住。
+    function playPreloadSceneImages() {
+      const urls = [];
+      const bg = playScene.background
+        ? (String(playScene.background).indexOf('asset:') === 0
+            ? (typeof DW_IMG !== 'undefined' ? DW_IMG[String(playScene.background).slice(6)] : '')
+            : playScene.background)
+        : (typeof DW_IMG !== 'undefined' ? DW_IMG['hall-desktop'] : '');
+      if (bg) urls.push(bg);
+      playStageSlots().filter(Boolean).forEach(cid => {
+        const c = playCharById(cid);
+        const img = c && c.fullBody ? c.fullBody
+          : (c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : null);
+        if (img) urls.push(img);
+      });
+      const unique = Array.from(new Set(urls.filter(Boolean)));
+      if (!unique.length) return Promise.resolve();
+      const loadOne = src => new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          if (img.decode) img.decode().then(resolve, resolve);
+          else resolve();
+        };
+        img.onerror = resolve;
+        img.src = src;
+      });
+      return Promise.race([
+        Promise.all(unique.map(loadOne)),
+        new Promise(resolve => setTimeout(resolve, 4000))
+      ]);
+    }
     window.enterPlayRoom = async function(roomId) {
       const room = playRooms.find(r => String(r.id) === String(roomId));
-      if (!room) return;
-      playRoom = room; playMode = 'scene'; playMessages = []; playLastSnapshot = '';
-      playDisplayIndex = -1; playCatchup = false; playProgressDecided = false; playProgressSavingFor = '';
-      playMarkListSeen(room);
-      playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
-      stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
-      playTokens = {};
-      renderPlay();
-      await refreshPlayScene(true);
-      connectPlaySocket();
-      startPlayPolling();
+      if (!room || playEnteringRoomId) return;
+      // 撳入去先一次過 load 晒所有嘢（對白／閱讀進度／企位／背景／
+      // 立繪圖），load 好先顯示場景——唔再卡第一句再跳去停留嗰句。
+      const seq = ++playEntrySeq;
+      playEnteringRoomId = roomId;
+      playError = '';
+      renderPlay(); // 留喺列表，顯示「載入場景中…」
+      try {
+        const body = await cloudApiRequest('/api/dustworld/rooms/' + encodeURIComponent(roomId) + '/scene', 'GET', undefined, '場景讀取');
+        if (seq !== playEntrySeq) return; // 已取消／入咗第二間
+        playRoom = room; playMessages = []; playLastSnapshot = JSON.stringify(body);
+        playDisplayIndex = -1; playCatchup = false; playProgressDecided = false; playProgressSavingFor = '';
+        playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
+        stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
+        playTokens = {};
+        playApplySceneBody(body); // 定好停留邊句、企位、背景，先預載圖
+        await playPreloadSceneImages();
+        if (seq !== playEntrySeq) return;
+        playEnteringRoomId = null;
+        playMode = 'scene';
+        playMarkListSeen(room);
+        renderPlay(); // 第一幀已經係正確嗰句，背景立繪齊晒
+        connectPlaySocket();
+        startPlayPolling();
+      } catch (e) {
+        if (seq !== playEntrySeq) return;
+        playEnteringRoomId = null;
+        playRoom = null; playMode = 'list'; playMessages = [];
+        playDisplayIndex = -1; playCatchup = false; playProgressDecided = false;
+        playError = '載入場景失敗，請檢查網絡後再撳入場景。';
+        renderPlay();
+      }
     };
     window.leavePlayRoom = function() {
+      playEntrySeq++; playRefreshSeq++; playEnteringRoomId = null;
       const shown = playDisplayedMessage();
       if (shown) playSaveProgress(shown.id);
       if (playRoom && playMessages.length) {
@@ -5610,7 +5685,7 @@ if (!matchedClass) {
       }
       const gm = isGMUser();
       let h = '';
-      if (playMode === 'list' || !playRoom) {
+      if (playMode === 'list' || !playRoom || playEnteringRoomId) {
         h += '<div class="flex flex-wrap items-start justify-between gap-3">' +
           '<div><h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-khanda text-jade-400 mr-2"></i>跑團</h2>' +
           '<p class="text-xs text-parchment-300/70 mt-0.5">場景列表・只顯示你已被加入的場景</p>' +
@@ -5627,6 +5702,9 @@ if (!matchedClass) {
             playMemberCheckRowsHtml('play-create-member', playCheckedIds('play-create-member')) + '</div>' +
             '<div class="flex justify-end gap-2"><button onclick="togglePlayCreate()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
             '<button onclick="createPlayRoom()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">建立並進入</button></div></div>';
+        }
+        if (playEnteringRoomId) {
+          h += '<div class="dao-card rounded-2xl p-4 text-center text-parchment-300/85" role="status">載入場景中…</div>';
         }
         if (playRoomsLoading && !playRooms.length) {
           h += '<div class="dao-card rounded-2xl p-10 text-center text-parchment-300/75">載入場景中…</div>';
@@ -5648,7 +5726,7 @@ if (!matchedClass) {
           const members = playMemberList(room);
           let card = '<div class="dao-card rounded-2xl p-4 relative">' +
             (gm ? '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold z-10">✎ 管理</button>' : '') +
-            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" aria-label="進入場景：' + escapeHtml(room.name || '') + '" class="block w-full text-left space-y-2 rounded-xl hover:bg-white/5 -m-1 p-1">' +
+            '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" ' + (playEnteringRoomId ? 'disabled ' : '') + 'aria-label="進入場景：' + escapeHtml(room.name || '') + '" class="block w-full text-left space-y-2 rounded-xl hover:bg-white/5 -m-1 p-1' + (playEnteringRoomId ? ' opacity-60' : '') + '">' +
             '<span class="flex items-center gap-2 pr-16"><span class="font-serif text-xl font-bold text-parchment-100 truncate">' + escapeHtml(room.name || '未命名場景') + '</span>' +
             (gm ? '<span class="shrink-0 text-[11px] font-bold text-white px-1.5 py-0.5 rounded" style="background:#c0392b">我建立</span>'
                 : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') +

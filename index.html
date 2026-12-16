@@ -653,6 +653,22 @@
       background: linear-gradient(90deg, transparent, rgba(201,158,54,.55), transparent);
     }
     .jade-plaque .plaque-mod { font-size: 15px; font-weight: 800; line-height: 1.2; }
+    .jade-plaque.tech-upgraded {
+      border-color: rgba(94,220,180,.95);
+      outline-color: rgba(94,220,180,.55);
+      box-shadow: inset 0 0 14px rgba(0,0,0,.65), 0 0 12px rgba(58,200,160,.75), 0 0 26px rgba(58,200,160,.35);
+    }
+    .jade-plaque .plaque-extra {
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      margin-top: 3px; font-size: 10px; color: rgba(223,209,180,.75); white-space: nowrap;
+    }
+    .jade-plaque .plaque-extra input {
+      width: 30px; background: rgba(0,0,0,.4); border: 1px solid rgba(201,158,54,.35);
+      border-radius: 4px; text-align: center; color: #f0e6d2; font-size: 10px; padding: 0;
+    }
+    .jade-plaque .plaque-extra .tech-bonus {
+      color: #7df0c8; font-weight: 800; text-shadow: 0 0 6px rgba(58,200,160,.8);
+    }
     .jade-plaque .plaque-btns { display: flex; gap: 4px; margin-top: 5px; padding: 0 3px; }
     .jade-plaque .plaque-btn {
       flex: 1; padding: 3px 0; border-radius: 6px; font-size: 11px; font-weight: 700;
@@ -1706,6 +1722,31 @@
       return mod >= 0 ? `+${mod}` : `${mod}`;
     }
 
+    // 功法特性直接升級屬性：加值計入該屬性加值，玉牌顯示光暈＋「額外」功法分量。
+    // 由持有功法（char.class）同等級推導，不寫入角色數據；移除功法即一併消失。
+    const TECHNIQUE_ABILITY_BONUSES = [
+      { technique: '五獸真形', trait: '煉神凝識', unlockLevel: 3, key: 'wis', amount: 1 }
+    ];
+    function getTechniqueAbilityBonus(char, key) {
+      const tech = ((char && char.class) || '').trim();
+      const lv = Math.max(1, Number(char && char.level) || 1);
+      const hits = TECHNIQUE_ABILITY_BONUSES.filter(b =>
+        b.key === key && b.technique === tech && lv >= b.unlockLevel);
+      return {
+        amount: hits.reduce((sum, b) => sum + b.amount, 0),
+        sources: hits.map(b => `${b.technique}・${b.trait}`)
+      };
+    }
+    function getManualAbilityExtra(char, key) {
+      return Number(char && char.abilityExtra && char.abilityExtra[key]) || 0;
+    }
+    // 屬性加值 = 基礎數值加值 + 手動額外加值 + 功法額外加值
+    function getAbilityMod(char, key) {
+      const score = Number(char && char.abilities && char.abilities[key]) || 10;
+      return getMod(score) + getManualAbilityExtra(char, key)
+        + getTechniqueAbilityBonus(char, key).amount;
+    }
+
     function getRealmInfo(level) {
       const lv = Math.max(1, Math.min(20, Number(level) || 1));
       const found = REALM_TABLE.find(r => r.level === lv);
@@ -2606,19 +2647,26 @@
         };
         abContainer.innerHTML = ABILITIES.map(ab => {
           const score = Number(abilities[ab.key]) || 10;
-          const mod = getMod(score);
+          const mod = getAbilityMod(char, ab.key);
           const modStr = formatMod(mod);
           const saveTotal = mod + (saveProfs[ab.key] ? prof : 0);
           const saveStr = formatMod(saveTotal);
           const st = plaqueStyle[ab.key] || plaqueStyle.str;
           const abName = ab.short.split(' ')[0];
+          const manualExtra = getManualAbilityExtra(char, ab.key);
+          const techBonus = getTechniqueAbilityBonus(char, ab.key);
+          const upgraded = techBonus.amount !== 0;
+          const extraTitle = upgraded
+            ? `額外加值：手動 ${formatMod(manualExtra)} ＋ 功法 ${formatMod(techBonus.amount)}（${techBonus.sources.join('、')}）`
+            : '額外加值（手動）';
           return `
-            <div class="jade-plaque" style="--glow:${st.glow}" title="${escapeHtml(ab.hint)}">
+            <div class="jade-plaque${upgraded ? ' tech-upgraded' : ''}" style="--glow:${st.glow}" title="${escapeHtml(ab.hint)}${upgraded ? '；功法升級：' + escapeHtml(techBonus.sources.join('、')) + ' 額外 ' + formatMod(techBonus.amount) : ''}">
               <span class="plaque-seal">${st.seal}</span>
               <div class="plaque-label">${escapeHtml(abName)}</div>
               <input type="number" data-lockable="true" value="${score}" min="1" max="30" onchange="updateAbilityScore('${ab.key}', this.value)" class="plaque-score" aria-label="${escapeHtml(abName)}數值" />
               <div class="plaque-divider">◆</div>
               <div class="plaque-mod" style="color:${st.mod}">${modStr}</div>
+              <div class="plaque-extra" title="${escapeHtml(extraTitle)}"><span>額外</span><input type="number" data-lockable="true" value="${manualExtra}" onchange="updateAbilityExtra('${ab.key}', this.value)" aria-label="${escapeHtml(abName)}手動額外加值" />${upgraded ? `<span class="tech-bonus">功法${formatMod(techBonus.amount)}</span>` : ''}</div>
               <div class="plaque-btns">
                 <button onclick="rollCustomDice('1d20${modStr}', '${escapeHtml(abName)}檢定')" class="plaque-btn">檢定</button>
                 <button onclick="rollCustomDice('1d20${saveStr}', '${escapeHtml(abName)}豁免檢定')" class="plaque-btn">豁免</button>
@@ -2633,7 +2681,7 @@
       if (savesContainer) {
         savesContainer.innerHTML = ABILITIES.map(ab => {
           const isProf = !!saveProfs[ab.key];
-          const total = getMod(abilities[ab.key] || 10) + (isProf ? prof : 0);
+          const total = getAbilityMod(char, ab.key) + (isProf ? prof : 0);
           const totalStr = formatMod(total);
           return `
             <div class="flex items-center justify-between bg-ink-950/75 border border-gold-500/20 rounded-lg px-2 py-1.5">
@@ -2656,7 +2704,7 @@
       if (skillsContainer) {
         skillsContainer.innerHTML = SKILLS.map(sk => {
           const profLevel = Number(skillProfs[sk.key]) || 0; // 0=無, 1=熟練, 2=專精
-          const baseMod = getMod(abilities[sk.ab] || 10);
+          const baseMod = getAbilityMod(char, sk.ab);
           const total = baseMod + profLevel * prof;
           const totalStr = formatMod(total);
           let dotStyle = 'border-parchment-300/40 bg-transparent';
@@ -2718,6 +2766,14 @@
       if (!char) return;
       if (!char.abilities) char.abilities = {};
       char.abilities[abKey] = Number(val) || 10;
+      recalculateAll(true);
+    };
+
+    window.updateAbilityExtra = function(abKey, val) {
+      const char = getActiveCharacter();
+      if (!char) return;
+      if (!char.abilityExtra) char.abilityExtra = {};
+      char.abilityExtra[abKey] = Number(val) || 0;
       recalculateAll(true);
     };
 
@@ -2820,7 +2876,7 @@
       showToast('已移除功法《' + tech + '》');
     };
     function getInitiativeBonus(char) {
-      const dexMod = getMod(char?.abilities?.dex ?? 10);
+      const dexMod = getAbilityMod(char, 'dex');
       let trait = 0; const parts = [`身法 ${formatMod(dexMod)}`];
       const text = `${char?.features || ''}\n${char?.spells || ''}`;
       const m = text.match(/先攻\s*[+＋]\s*(\d+)/);
@@ -2993,7 +3049,7 @@ showToast(`戰鬥風格已選：`);
 window.castStyleReaction = function() {
 const char = getActiveCharacter(); if (!char) return;
 if (getSelectedStyle(char)!== '助友為責') return;
-const wisMod = getMod(char.abilities?.wis?? 10);
+const wisMod = getAbilityMod(char, 'wis');
 const r = rollDiceExpression(`1d6${formatMod(wisMod)}`);
 showToast(`反應減傷：<strong>${Math.max(0, r.total)}</strong>（1d6${formatMod(wisMod)} 神識，${r.detail}；最低為 0 傷害）`);
 recordDiceRoll({ label: '反應減傷（助友為責）', total: Math.max(0, r.total), detail: `1d6${formatMod(wisMod)} 神識 ${r.detail}` });
@@ -3002,9 +3058,9 @@ function formulaValues(char) {
 const lv = Math.max(1, Number(char?.level) || 1);
 const realm = getRealmInfo(lv);
 return {
-STR: getMod(char?.abilities?.str?? 10), DEX: getMod(char?.abilities?.dex?? 10),
-CON: getMod(char?.abilities?.con?? 10), INT: getMod(char?.abilities?.int?? 10),
-WIS: getMod(char?.abilities?.wis?? 10), CHA: getMod(char?.abilities?.cha?? 10),
+STR: getAbilityMod(char, 'str'), DEX: getAbilityMod(char, 'dex'),
+CON: getAbilityMod(char, 'con'), INT: getAbilityMod(char, 'int'),
+WIS: getAbilityMod(char, 'wis'), CHA: getAbilityMod(char, 'cha'),
 CHI: realm.qiBonus!== null? realm.qiBonus: 0,
 PROF: getProficiencyBonus(lv), LVL: lv
 };
@@ -3183,7 +3239,7 @@ renderSoulLamp(char);
       const char = getActiveCharacter(); if (!char) return;
       recalculateAll(false);
       const info = getHitDiceInfo(char);
-      const conMod = getMod(char.abilities?.con ?? 10);
+      const conMod = getAbilityMod(char, 'con');
       const input = prompt(`短休：可用生命骰 ${info.remaining}/${info.total}（d${info.sides}，每粒 +根骨 ${formatMod(conMod)}）。用幾多粒回血？`, '0');
       if (input === null) return;
       let spend = Math.max(0, Math.min(info.remaining, Math.floor(Number(input) || 0)));
@@ -3268,10 +3324,10 @@ soulLine = `<br>燈魂回滿（${cap}/${cap}）`;
         btn.classList.toggle('hidden', !(char.class || '').trim());
       });
 
-      const strMod = getMod(char.abilities?.str ?? 10);
-      const dexMod = getMod(char.abilities?.dex ?? 10);
-      const conMod = getMod(char.abilities?.con ?? 10);
-      const wisMod = getMod(char.abilities?.wis ?? 10);
+      const strMod = getAbilityMod(char, 'str');
+      const dexMod = getAbilityMod(char, 'dex');
+      const conMod = getAbilityMod(char, 'con');
+      const wisMod = getAbilityMod(char, 'wis');
 
       // 先攻跟身法（特性加成列明）
       const init = getInitiativeBonus(char);
@@ -3521,9 +3577,9 @@ if (!matchedClass) {
       const lv = Number(char.level) || 1;
       const realm = getRealmInfo(lv);
       const qiBonus = realm.qiBonus !== null ? realm.qiBonus : 0;
-      const strMod = getMod(char.abilities?.str ?? 10);
-      const conMod = getMod(char.abilities?.con ?? 10);
-      const wisMod = getMod(char.abilities?.wis ?? 10);
+      const strMod = getAbilityMod(char, 'str');
+      const conMod = getAbilityMod(char, 'con');
+      const wisMod = getAbilityMod(char, 'wis');
 
       if (art.id === 'jl_01' || art.name === '蛟拳') {
         const hitBonus = strMod + qiBonus;
@@ -4269,7 +4325,7 @@ if (!matchedClass) {
 
     window.rollInitiative = function() {
       const char = getActiveCharacter();
-      const dexMod = getMod(char?.abilities?.dex ?? 10);
+      const dexMod = getAbilityMod(char, 'dex');
       const initBonus = getInitiativeBonus(char).total;
       rollCustomDice(`1d20${formatMod(initBonus)}`, `身法先攻檢定（d20${formatMod(initBonus)}）`);
     };

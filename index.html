@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-0110-scene-entry';
+    window.DW_BUILD = '20261217-0157-line-edit-delete';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -4748,10 +4748,43 @@ if (!matchedClass) {
     let playEntrySeq = 0; // 入場序號：舊／慢嘅入場回應唔可以覆蓋新狀態
     let playRefreshSeq = 0; // refresh 序號：同上
     let playStateVersion = 0; // socket 即時訊息／場景變更計數，refresh 期間變咗就棄舊回應
+    let playLineEditor = null; // 編輯對白視窗 {id,speakerName,originalText,text}
+    let playLineDelete = null; // 刪除對白確認 {id,speakerName,text}
+    let playLineBusy = false;
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
     function playIsDiceMsg(m) {
-      return !!m && (/^擲骰/.test(m.speakerName || '') || /^擲\s*d\d+/.test(m.text || ''));
+      return !!m && (/^擲骰/.test(m.speakerName || '') || /^擲骰・/.test(m.text || '') || /^擲\s*d\d+/.test(m.text || ''));
+    }
+    // 對白改刪權限（跟 Muse 版）：DM 改刪所有，玩家只改刪自己
+    // 打出嚟嗰啲；canEdit 由伺服器計，伺服器亦會再核對。
+    function playCanEditMsg(m) {
+      if (!m || m.pending) return false;
+      if (typeof m.canEdit === 'boolean') return m.canEdit;
+      if (isGMUser()) return true;
+      const me = (currentPlayerName || '').trim().toLowerCase();
+      if (m.authorName) return String(m.authorName).toLowerCase() === me;
+      const c = m.characterId != null ? playCharById(m.characterId) : null;
+      return !!c && (c.ownerPlayer || '').trim().toLowerCase() === me;
+    }
+    function playLineButtonsHtml(m, idx, floating) {
+      if (!playCanEditMsg(m)) return '';
+      const showEdit = !playIsDiceMsg(m) || isGMUser();
+      const base = 'inline-flex items-center gap-1 rounded-md font-bold transition';
+      const editCls = floating
+        ? 'min-h-8 px-2.5 text-xs shadow-lg'
+        : 'min-h-8 px-2 text-xs';
+      return '<span class="flex shrink-0 gap-1.5">' +
+        (showEdit
+          ? '<button type="button" aria-label="' + (floating ? '編輯目前對白' : '編輯第 ' + (idx + 1) + ' 句對白（' + escapeHtml(m.speakerName || '') + '）') + '" ' +
+            'onclick="openPlayLineEditor(\'' + escapeHtml(m.id) + '\')" class="' + base + ' ' + editCls + '" ' +
+            'style="border:1px solid rgba(201,158,54,.55);background:rgba(10,12,14,.9);color:#f5d782">' +
+            '<i class="fa-solid fa-pen" style="font-size:11px"></i>編輯</button>'
+          : '') +
+        '<button type="button" aria-label="' + (floating ? '刪除目前對白' : '刪除第 ' + (idx + 1) + ' 句對白（' + escapeHtml(m.speakerName || '') + '）') + '" ' +
+        'onclick="openPlayLineDelete(\'' + escapeHtml(m.id) + '\')" class="' + base + ' ' + editCls + '" ' +
+        'style="border:1px solid rgba(200,62,55,.6);background:rgba(10,12,14,.9);color:#f0a49e">' +
+        '<i class="fa-solid fa-trash" style="font-size:11px"></i>刪除</button></span>';
     }
     function playPlateCls(m) {
       if (!m || m.speakerType === 'narration') return 'play-plate-narration';
@@ -5096,6 +5129,130 @@ if (!matchedClass) {
       }
       renderPlay(true);
     }
+    // 即時套用其他人（或自己另一部機）嘅對白編輯／刪除
+    function playApplyMessageEdit(msg) {
+      if (!msg || !playRoom) return;
+      const idx = playMessages.findIndex(m => String(m.id) === String(msg.id));
+      if (idx < 0) { refreshPlayScene(false); return; }
+      const wasDisplayed = idx === playDisplayIndex;
+      playMessages[idx] = Object.assign({}, playMessages[idx], msg);
+      playLastSnapshot = '';
+      playStateVersion++;
+      if (wasDisplayed) {
+        stopPlayTypewriter();
+        playTypeKey = playMsgKey(playMessages[idx]);
+        playTypeShown = (playMessages[idx].text || '').length;
+        playTypeInitialized = true;
+      }
+      renderPlay(true);
+    }
+    function playApplyMessageDelete(messageId) {
+      if (!playRoom) return;
+      const idx = playMessages.findIndex(m => String(m.id) === String(messageId));
+      if (idx < 0) return;
+      playMessages.splice(idx, 1);
+      playLastSnapshot = '';
+      playStateVersion++;
+      // 目前對白跟住調整唔跳句（跟 Muse 版）：刪走之前嘅句退一格；
+      // 刪走顯示緊嗰句停留原位（下一句補上），已係最後一句就退返
+      // 上一句；刪晒就無對白。
+      if (!playMessages.length) {
+        playDisplayIndex = -1; playCatchup = false;
+      } else if (idx < playDisplayIndex) {
+        playDisplayIndex -= 1;
+      } else if (idx === playDisplayIndex && playDisplayIndex > playMessages.length - 1) {
+        playDisplayIndex = playMessages.length - 1;
+      }
+      if (playDisplayIndex >= playMessages.length - 1) {
+        if (playCatchup) playCatchup = false;
+        const cur = playDisplayedMessage();
+        if (cur) playSaveProgress(cur.id);
+      }
+      stopPlayTypewriter();
+      const cur = playDisplayedMessage();
+      playTypeKey = playMsgKey(cur);
+      playTypeShown = cur ? (cur.text || '').length : 0;
+      playTypeInitialized = true;
+      renderPlay(true);
+    }
+    window.openPlayLineEditor = function(messageId) {
+      const m = playMessages.find(x => String(x.id) === String(messageId));
+      if (!m || !playCanEditMsg(m)) return;
+      playLineDelete = null;
+      playLineEditor = {
+        id: m.id, speakerName: m.speakerName || '旁白',
+        originalText: m.text || '', text: m.text || '',
+      };
+      renderPlay(true);
+    };
+    window.closePlayLineEditor = function() {
+      if (playLineBusy) return;
+      playLineEditor = null;
+      renderPlay(true);
+    };
+    window.playLineEditorInput = function(v) {
+      if (playLineEditor) playLineEditor.text = v;
+      const btn = document.getElementById('play-line-save');
+      if (btn) btn.disabled = !v.trim() || playLineBusy;
+      const warn = document.getElementById('play-line-empty-warn');
+      if (warn) warn.style.display = v.trim() ? 'none' : '';
+    };
+    window.savePlayLineEdit = async function() {
+      if (!playRoom || !playLineEditor || playLineBusy) return;
+      const text = (playLineEditor.text || '').trim();
+      if (!text) return;
+      if (text === playLineEditor.originalText) { playLineEditor = null; renderPlay(true); return; }
+      const roomId = playRoom.id;
+      const messageId = playLineEditor.id;
+      playLineBusy = true;
+      renderPlay(true);
+      try {
+        const body = await cloudApiRequest(
+          '/api/dustworld/rooms/' + encodeURIComponent(roomId) +
+          '/messages/' + encodeURIComponent(messageId),
+          'PATCH', { text }, '編輯對白');
+        playLineBusy = false;
+        playLineEditor = null;
+        if (body.message) playApplyMessageEdit(body.message);
+        else renderPlay(true);
+      } catch (e) {
+        playLineBusy = false;
+        renderPlay(true);
+        showToast(escapeHtml(e.message || String(e)));
+      }
+    };
+    window.openPlayLineDelete = function(messageId) {
+      const m = playMessages.find(x => String(x.id) === String(messageId));
+      if (!m || !playCanEditMsg(m)) return;
+      playLineEditor = null;
+      playLineDelete = { id: m.id, speakerName: m.speakerName || '旁白', text: m.text || '' };
+      renderPlay(true);
+    };
+    window.closePlayLineDelete = function() {
+      if (playLineBusy) return;
+      playLineDelete = null;
+      renderPlay(true);
+    };
+    window.confirmPlayLineDelete = async function() {
+      if (!playRoom || !playLineDelete || playLineBusy) return;
+      const roomId = playRoom.id;
+      const messageId = playLineDelete.id;
+      playLineBusy = true;
+      renderPlay(true);
+      try {
+        await cloudApiRequest(
+          '/api/dustworld/rooms/' + encodeURIComponent(roomId) +
+          '/messages/' + encodeURIComponent(messageId),
+          'DELETE', undefined, '刪除對白');
+        playLineBusy = false;
+        playLineDelete = null;
+        playApplyMessageDelete(messageId);
+      } catch (e) {
+        playLineBusy = false;
+        renderPlay(true);
+        showToast(escapeHtml(e.message || String(e)));
+      }
+    };
     function disconnectPlaySocket() {
       if (playSocketTimer) { clearTimeout(playSocketTimer); playSocketTimer = null; }
       if (playPingTimer) { clearInterval(playPingTimer); playPingTimer = null; }
@@ -5133,6 +5290,8 @@ if (!matchedClass) {
         try { payload = JSON.parse(event.data); } catch (e) { return; }
         if (!playRoom || String(playRoom.id) !== String(roomId)) return;
         if (payload.type === 'message') playApplyIncomingMessage(payload.message);
+        else if (payload.type === 'message-edit') playApplyMessageEdit(payload.message);
+        else if (payload.type === 'message-delete') playApplyMessageDelete(payload.messageId);
         else if (payload.type === 'dice-roll') applyIncomingDiceRoll(payload.roll);
         else if (payload.type === 'scene' && payload.scene) {
           playScene = Object.assign({ background: '', stageCharacterIds: [], lockedCharacterIds: [], slotAssignments: [null, null, null, null, null] }, payload.scene);
@@ -5188,6 +5347,10 @@ if (!matchedClass) {
       if (!exp) return true; // 真係未有對白
       if (!msgs.length) return false;
       if (msgs.some(m => String(m.id) === String(exp.id))) return true;
+      // 最新句俾人刪咗：回應 room.lastMessage 已更新並喺 messages 入面，
+      // 呢份回應係齊嘅，唔好當未 load 齊無限重攞。
+      const bodyLast = body.room && body.room.lastMessage;
+      if (bodyLast && msgs.some(m => String(m.id) === String(bodyLast.id))) return true;
       const last = msgs[msgs.length - 1];
       // 回應入面有比已知最新句更新嘅對白（期間有人發言）都算齊
       return !exp.createdAt || (last.createdAt || 0) >= exp.createdAt;
@@ -5331,6 +5494,7 @@ if (!matchedClass) {
         playRoom = room; playMessages = []; playLastSnapshot = JSON.stringify(body);
         playDisplayIndex = -1; playCatchup = false; playProgressDecided = false; playProgressSavingFor = '';
         playHistoryOpen = false; playEditorOpen = false; playSpeakerValue = '';
+        playLineEditor = null; playLineDelete = null; playLineBusy = false;
         stopPlayTypewriter(); playTypeKey = null; playTypeShown = 0; playTypeInitialized = false; playHistoryPinned = true;
         playTokens = {};
         playApplySceneBody(body); // 定好停留邊句、企位、背景，先預載圖
@@ -5491,6 +5655,7 @@ if (!matchedClass) {
       const optimistic = {
         id: tempId, speakerType: speaker.speakerType, speakerName: speaker.speakerName,
         characterId: speaker.characterId, text, createdAt: Date.now(), pending: true,
+        authorName: (currentPlayerName || '').trim().toLowerCase(), canEdit: true,
       };
       playPendingSends.push({ tempId, roomId, message: optimistic });
       playMessages.push(optimistic);
@@ -5650,16 +5815,25 @@ if (!matchedClass) {
         '<button onclick="sendPlayMessage()" class="px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">發言</button>' +
         '<button onclick="openRollFromCard()" class="px-3 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>從角色卡擲骰</button></div>';
     }
-    function playMessagesHtml() {
+    function playMessagesHtml(withLineButtons) {
       if (!playVisibleMessages().length) return '<div class="text-sm text-parchment-300/60">尚無對白。</div>';
-      return playVisibleMessages().map(m =>
-        '<div class="py-1.5 border-b border-gold-500/10"><span class="font-bold ' +
-        (m.speakerType === 'narration' ? 'text-parchment-300/70 italic' : 'text-gold-300') + '">' +
-        escapeHtml(m.speakerName || (m.speakerType === 'narration' ? '旁白' : '角色')) + '</span>' +
-        '<span class="text-[11px] text-parchment-300/50 ml-2">' + escapeHtml(playTimeText(m.createdAt)) + '</span>' +
-        (m.pending ? '<span class="text-[11px] text-jade-300/80 ml-2">發送中…</span>' : '') +
-        '<div class="text-sm text-parchment-100 whitespace-pre-wrap">' + escapeHtml(m.text || '') + '</div></div>'
-      ).join('');
+      return playVisibleMessages().map((m, idx) => {
+        const dice = playIsDiceMsg(m);
+        const nameColor = m.speakerType === 'narration' ? '#e88a84'
+          : (m.speakerType === 'npc' || dice) ? '#5ec9a8' : '#f5d782';
+        const cardStyle = dice
+          ? 'border:1px solid rgba(94,201,168,.5);background:rgba(16,56,46,.45)'
+          : 'border:1px solid rgba(201,158,54,.18);background:rgba(255,255,255,.03)';
+        return '<div class="rounded-xl px-3 py-2 mb-2" style="' + cardStyle + '">' +
+          '<div class="flex items-start justify-between gap-2">' +
+          '<span class="text-xs font-bold tracking-wider" style="color:' + nameColor + '">' +
+          escapeHtml(dice ? '擲骰・' + (m.speakerName || '') : (m.speakerName || (m.speakerType === 'narration' ? '旁白' : '角色'))) + '</span>' +
+          (withLineButtons ? playLineButtonsHtml(m, idx, false) : '') +
+          '</div>' +
+          (m.pending ? '<span class="text-[11px] text-jade-300/80">發送中…</span>' : '') +
+          '<div class="mt-0.5 text-sm leading-relaxed text-parchment-100 whitespace-pre-wrap break-words">' +
+          escapeHtml(m.text || '') + '</div></div>';
+      }).join('');
     }
     // 量度立繪人物範圍（透明圖 alpha 包圍盒），人物原大小顯示、五個位同一視覺大小；
     // 放低3cm：框底沉入對話框頂後56px，腿腳俾對話框遮住。原圖不改。
@@ -5883,7 +6057,11 @@ if (!matchedClass) {
         });
         const dlg = playDialogueDisplay(latest);
         h += '<div class="play-dialogue" onclick="tapPlayDialogue(event)">' +
-          '<div class="play-nameplate ' + playPlateCls(latest) + '">' + escapeHtml(latest ? (latest.speakerName || (latest.speakerType === 'narration' ? '旁白' : '角色')) : '旁白') + '</div>' +
+          '<div class="play-nameplate ' + playPlateCls(latest) + '">' + escapeHtml(latest ? (playIsDiceMsg(latest) ? '擲骰・' + (latest.speakerName || '') : (latest.speakerName || (latest.speakerType === 'narration' ? '旁白' : '角色'))) : '旁白') + '</div>' +
+          (latest && playCanEditMsg(latest)
+            ? '<span class="absolute flex gap-1.5" style="top:-14px;right:16px;z-index:41">' +
+              playLineButtonsHtml(latest, playDisplayIndex, true) + '</span>'
+            : '') +
           '<div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1">' +
           '<div class="play-dialogue-text"><span id="play-dialogue-text">' + escapeHtml(dlg.text) + '</span>' +
           (dlg.typing ? '<span id="play-type-cursor" class="play-type-cursor">▌</span>' : '') + '</div></div>' +
@@ -5893,7 +6071,46 @@ if (!matchedClass) {
           h += '<div id="play-history" onscroll="playHistoryScroll(this)" class="absolute inset-x-3 top-3 bottom-28 z-50 rounded-2xl border border-gold-500/40 p-4 overflow-y-auto" style="background:rgba(10,12,14,.94)">' +
             '<div class="flex items-center justify-between mb-2"><span class="font-bold text-gold-300">對話歷史</span>' +
             '<button onclick="togglePlayHistory()" class="text-parchment-300 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button></div>' +
-            playMessagesHtml() + '</div>';
+            playMessagesHtml(true) + '</div>';
+        }
+        if (playLineEditor) {
+          h += '<div class="absolute inset-0 z-50 flex items-center justify-center px-4" style="background:rgba(5,6,8,.65)" role="dialog" aria-label="編輯對白">' +
+            '<div class="rounded-2xl p-4 shadow-2xl" style="width:min(100%,30rem);border:1px solid rgba(201,158,54,.55);background:rgba(10,12,14,.98);backdrop-filter:blur(12px)">' +
+            '<p class="font-calligraphy text-lg tracking-wider" style="color:#f5d782">編輯對白・' + escapeHtml(playLineEditor.speakerName) + '</p>' +
+            '<label for="play-line-edit" class="mt-2 block text-sm font-semibold text-parchment-100">對白內容</label>' +
+            '<textarea id="play-line-edit" aria-label="編輯對白內容" rows="4" autofocus ' +
+            'oninput="playLineEditorInput(this.value)" ' +
+            'class="mt-1.5 w-full rounded-lg px-3 py-2 text-base leading-relaxed text-parchment-100 outline-none" ' +
+            'style="resize:vertical;border:1px solid rgba(201,158,54,.45);background:rgba(10,12,14,.8)">' +
+            escapeHtml(playLineEditor.text) + '</textarea>' +
+            '<p id="play-line-empty-warn" class="mt-1.5 text-sm" style="color:#f0a49e;' +
+            (playLineEditor.text.trim() ? 'display:none' : '') + '">對白不能空白；想移除呢句請用刪除。</p>' +
+            '<div class="mt-3 flex gap-2">' +
+            '<button type="button" aria-label="取消編輯對白" onclick="closePlayLineEditor()" ' +
+            (playLineBusy ? 'disabled ' : '') +
+            'class="inline-flex flex-1 items-center justify-center rounded-lg font-bold text-parchment-100" style="min-height:44px;border:1px solid rgba(223,209,180,.4)">取消</button>' +
+            '<button type="button" id="play-line-save" aria-label="保存對白修改" onclick="savePlayLineEdit()" ' +
+            ((!playLineEditor.text.trim() || playLineBusy) ? 'disabled ' : '') +
+            'class="inline-flex flex-1 items-center justify-center rounded-lg font-bold shadow" style="min-height:44px;background:linear-gradient(to right,#c99e36,#e6be5a);color:#0a0c0e">' +
+            (playLineBusy ? '保存中…' : '保存修改') + '</button></div></div></div>';
+        }
+        if (playLineDelete) {
+          h += '<div class="absolute inset-0 z-50 flex items-center justify-center px-4" style="background:rgba(5,6,8,.65)" role="dialog" aria-label="刪除對白確認">' +
+            '<div class="rounded-2xl p-4 shadow-2xl" style="width:min(100%,30rem);border:1px solid rgba(200,62,55,.6);background:rgba(10,12,14,.98);backdrop-filter:blur(12px)">' +
+            '<p class="font-calligraphy text-lg tracking-wider" style="color:#f0a49e">刪除呢句對白？</p>' +
+            '<p class="mt-2 text-sm font-bold" style="color:#f5d782">' + escapeHtml(playLineDelete.speakerName) + '</p>' +
+            '<p class="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-parchment-100" style="max-height:8rem;overflow-y:auto">' +
+            escapeHtml(playLineDelete.text) + '</p>' +
+            '<p class="mt-2 text-sm" style="color:#b8ab8d">刪除後無法復原，房內所有人都會即時睇唔到呢句。</p>' +
+            '<div class="mt-3 flex gap-2">' +
+            '<button type="button" aria-label="取消刪除對白" onclick="closePlayLineDelete()" ' +
+            (playLineBusy ? 'disabled ' : '') +
+            'class="inline-flex flex-1 items-center justify-center rounded-lg font-bold text-parchment-100" style="min-height:44px;border:1px solid rgba(223,209,180,.4)">取消</button>' +
+            '<button type="button" aria-label="確定刪除對白" onclick="confirmPlayLineDelete()" ' +
+            (playLineBusy ? 'disabled ' : '') +
+            'class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg font-bold text-white shadow" style="min-height:44px;background:linear-gradient(to right,#a32c26,#c83e37)">' +
+            '<i class="fa-solid fa-trash" style="font-size:14px"></i>' +
+            (playLineBusy ? '刪除中…' : '確定刪除') + '</button></div></div></div>';
         }
         if (gm && playEditorOpen) {
           // 編輯場景面板跟 Muse 版：場景內右邊全高抽屜，三段式——

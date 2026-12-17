@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-2221-creation-guide';
+    window.DW_BUILD = '20261217-2303-avatar-upload';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1054,7 +1054,7 @@
                   <div class="w-11 h-11 rounded-lg overflow-hidden border border-gold-500/50 bg-ink-950">
                     <img id="char-avatar" src="https://placehold.co/160x160/121519/e6be5a?text=道" alt="修士法相" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/160x160/121519/e6be5a?text=道'">
                   </div>
-                  <button onclick="promptAvatarUrl()" class="edit-only absolute -bottom-1 -right-1 bg-ink-950/90 hover:bg-jade-600 text-gold-300 hover:text-white border border-gold-500/40 rounded px-1 py-0.5 text-[10px] transition" title="更換法相圖片網址">
+                  <button onclick="promptAvatarUrl()" class="edit-only absolute -bottom-1 -right-1 bg-ink-950/90 hover:bg-jade-600 text-gold-300 hover:text-white border border-gold-500/40 rounded px-1 py-0.5 text-[10px] transition" title="更換頭像（揀相上傳）">
                     <i class="fa-solid fa-image"></i>
                   </button>
                 </div>
@@ -1603,14 +1603,23 @@
     </div>
   </div>
 
-  <!-- Avatar URL Modal -->
+  <!-- Avatar Modal：揀相上傳為主，貼連結後備 -->
   <div id="avatar-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="dao-card rounded-2xl max-w-md w-full p-6 space-y-4 bg-ink-900 border-gold-500/50">
-      <h3 class="font-calligraphy text-2xl text-gold-400">更換修士法相圖片</h3>
+      <h3 class="font-calligraphy text-2xl text-gold-400">更換頭像</h3>
+      <label class="block text-center px-4 py-3 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm cursor-pointer transition">
+        <i class="fa-solid fa-image mr-1.5"></i>揀相上傳
+        <input type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)" />
+      </label>
+      <p class="text-xs text-parchment-300/70 text-center">會自動置中裁做正方形並壓縮，唔使自己縮圖。</p>
+      <div class="flex items-center gap-3 text-xs text-parchment-300/60"><span class="flex-1 border-t border-parchment-300/20"></span>或貼圖片連結<span class="flex-1 border-t border-parchment-300/20"></span></div>
       <input type="text" id="avatar-url-input" placeholder="請輸入圖片網址 (https://...)" class="w-full bg-ink-950 border border-gold-500/40 rounded-lg p-2.5 text-sm text-parchment-100 focus:outline-none" />
-      <div class="flex justify-end gap-3">
-        <button onclick="closeAvatarModal()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm">取消</button>
-        <button onclick="saveAvatarUrl()" class="px-5 py-2 rounded-lg bg-jade-600 text-white font-bold text-sm">套用圖片</button>
+      <div class="flex justify-between gap-3">
+        <button id="avatar-remove-btn" onclick="removeAvatar()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-cinnabar-600 text-parchment-200 text-sm transition">移除頭像</button>
+        <div class="flex gap-3">
+          <button onclick="closeAvatarModal()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm">取消</button>
+          <button onclick="saveAvatarUrl()" class="px-5 py-2 rounded-lg bg-jade-600 text-white font-bold text-sm">套用連結</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2811,6 +2820,82 @@
       renderFullBody(char);
       persistCharacter(char);
       showToast('全身圖已移除');
+    };
+    // 頭像上傳：置中裁正方形、最大 512x512、壓到 300000 字元內。
+    // 透明圖合併去深色底（頭像位本身深底），咁先可以轉 JPEG 避開
+    // iOS Safari WebP 編碼跌返 PNG 嘅問題；WebP 得就用 WebP。
+    function encodeAvatarFitting(img, maxChars) {
+      const side = Math.min(img.width, img.height);
+      const sx = Math.round((img.width - side) / 2);
+      const sy = Math.round((img.height - side) / 2);
+      const attempts = [
+        [512, 0.85], [512, 0.75], [448, 0.75], [384, 0.72],
+        [320, 0.7], [256, 0.68], [192, 0.65]
+      ];
+      let smallest = null;
+      for (const [dim, q] of attempts) {
+        const size = Math.min(dim, side);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#121519';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        let uri = canvas.toDataURL('image/webp', q);
+        if (uri.indexOf('data:image/webp') !== 0) {
+          uri = canvas.toDataURL('image/jpeg', q);
+        }
+        if (!smallest || uri.length < smallest.length) smallest = uri;
+        if (uri.length <= maxChars) return uri;
+      }
+      return smallest && smallest.length <= maxChars ? smallest : null;
+    }
+    function applyAvatar(char, value) {
+      if (value) char.avatar = value; else delete char.avatar;
+      const imgEl = document.getElementById('char-avatar');
+      if (imgEl) imgEl.src = char.avatar || 'https://placehold.co/160x160/121519/e6be5a?text=道';
+      persistCharacter(char);
+      renderRosterLibrary();
+      if (typeof playRoom !== 'undefined' && playRoom) renderPlay(true);
+    }
+    window.handleAvatarUpload = function(event) {
+      const char = getActiveCharacter();
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!char || !file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const original = e.target.result;
+        const img = new Image();
+        img.onload = function() {
+          // 本身正方形又夠細就原圖直上，唔經 canvas 重新編碼。
+          if (img.width === img.height && typeof original === 'string' &&
+              /^data:image\/(jpeg|png|webp);base64,/.test(original) &&
+              original.length <= 300000) {
+            applyAvatar(char, original);
+            closeAvatarModal();
+            showToast('頭像已更新');
+            return;
+          }
+          const dataUri = encodeAvatarFitting(img, 300000);
+          if (!dataUri) { showToast('呢張圖太大，壓縮後都放唔入，請揀細啲嘅圖再試'); return; }
+          applyAvatar(char, dataUri);
+          closeAvatarModal();
+          showToast('頭像已更新');
+        };
+        img.onerror = function() { showToast('圖片讀取失敗，請揀另一張圖再試'); };
+        img.src = original;
+      };
+      reader.onerror = function() { showToast('圖片讀取失敗，請揀另一張圖再試'); };
+      reader.readAsDataURL(file);
+    };
+    window.removeAvatar = function() {
+      const char = getActiveCharacter();
+      if (!char) return;
+      applyAvatar(char, '');
+      closeAvatarModal();
+      showToast('頭像已移除');
     };
     function populateSheetFields(char) {
       const ownerLabel = document.getElementById('sheet-owner-label');
@@ -4348,7 +4433,11 @@ if (!matchedClass) {
 
     window.promptAvatarUrl = function() {
       const char = getActiveCharacter();
-      document.getElementById('avatar-url-input').value = char?.avatar || '';
+      const current = char?.avatar || '';
+      // 已上傳嘅圖係一大串 data URI，唔好塞入連結框嚇親人。
+      document.getElementById('avatar-url-input').value =
+        current.indexOf('data:') === 0 ? '' : current;
+      document.getElementById('avatar-remove-btn').style.display = current ? '' : 'none';
       document.getElementById('avatar-modal').classList.remove('hidden');
       document.getElementById('avatar-modal').classList.add('flex');
     };
@@ -4360,9 +4449,8 @@ if (!matchedClass) {
       const char = getActiveCharacter();
       const url = document.getElementById('avatar-url-input').value.trim();
       if (char && url) {
-        char.avatar = url;
-        document.getElementById('char-avatar').src = url;
-        persistCharacter(char);
+        applyAvatar(char, url);
+        showToast('頭像已更新');
       }
       closeAvatarModal();
     };

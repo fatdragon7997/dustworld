@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-1212-bg-upload';
+    window.DW_BUILD = '20261217-1215-bg-upload2';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -2758,6 +2758,16 @@
     function downscaleImageFile(file, maxDim, quality, cb, maxChars, preserveAlpha) {
       const reader = new FileReader();
       reader.onload = function(e) {
+        // 本身已經夠細（例如預先壓好嘅 1600x900 WebP 295KB）就
+        // 原圖直上，唔經 canvas 重新編碼——iOS Safari 重新編碼
+        // WebP 會跌返做巨型 PNG，細圖都會變到撞上限。
+        const original = e.target.result;
+        if (typeof original === 'string' &&
+            /^data:image\/(jpeg|png|webp);base64,/.test(original) &&
+            original.length <= (maxChars || 800000)) {
+          cb(original);
+          return;
+        }
         const img = new Image();
         img.onload = function() {
           cb(encodeCanvasFitting(img, maxDim, quality, maxChars || 800000, !!preserveAlpha));

@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261218-0130-princess-saber';
+    window.DW_BUILD = '20261218-0135-backstory-scroll';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -190,10 +190,26 @@
       background: transparent;
       pointer-events: none;
     }
-    .view-locked textarea,
     .view-locked input[data-lockable="true"] {
       pointer-events: none;
       border-color: rgba(201, 158, 54, 0.15);
+    }
+    /* 長文字欄（個人背景／天賦／行囊／筆記）：檢視模式都要捲得，
+       唔可以 pointer-events:none，否則太長嘅內容永遠睇唔到下面。
+       防誤編輯改用 readonly（applySheetEditModeUI 切換）。 */
+    #single-sheet-main textarea {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+    }
+    .view-locked textarea {
+      pointer-events: auto;
+      border-color: rgba(201, 158, 54, 0.15);
+    }
+    #single-sheet-main textarea[data-field="backstory"] {
+      height: min(45dvh, 420px);
+      min-height: 180px;
     }
     .view-locked .edit-only {
       display: none !important;
@@ -2714,6 +2730,8 @@
 
     function applySheetEditModeUI() {
       const mainEl = document.getElementById('single-sheet-main');
+      // 檢視模式長文字欄用 readonly 防誤編輯，但保留觸控捲動睇全文
+      mainEl.querySelectorAll('textarea').forEach(el => { el.readOnly = !isSheetEditing; });
       const badgeEl = document.getElementById('sheet-mode-badge');
       const btnEl = document.getElementById('btn-toggle-edit');
 

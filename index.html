@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-0830-sima-person';
+    window.DW_BUILD = '20261217-1212-bg-upload';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -2725,21 +2725,47 @@
         empty.classList.remove('hidden');
       }
     }
-    function downscaleImageFile(file, maxDim, quality, cb) {
+    // 圖片上傳編碼：iOS Safari 嘅 canvas 可能唔支援 WebP 編碼，
+    // toDataURL('image/webp') 會靜靜雞跌返做 PNG，檔案大幾倍，
+    // 撞爆伺服器 900000 字元上限（「背景資料太大」）。所以要驗
+    // 實際回傳格式：WebP 唔得就轉 JPEG（背景唔使透明），再唔夠
+    // 細就逐級減質素／尺寸，直到 data URI 安全低過上限先交貨。
+    // preserveAlpha（全身圖可能透明）就唔轉 JPEG，只縮尺寸保 PNG。
+    function encodeCanvasFitting(img, maxDim, quality, maxChars, preserveAlpha) {
+      const attempts = [
+        [1, quality], [1, 0.72], [1, 0.62],
+        [0.85, 0.72], [0.85, 0.6],
+        [0.7, 0.66], [0.7, 0.55],
+        [0.56, 0.6], [0.45, 0.55], [0.35, 0.5]
+      ];
+      let smallest = null;
+      for (const [dimFactor, q] of attempts) {
+        const limit = Math.max(320, Math.round(maxDim * dimFactor));
+        const scale = Math.min(1, limit / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        let uri = canvas.toDataURL('image/webp', q);
+        if (uri.indexOf('data:image/webp') !== 0 && !preserveAlpha) {
+          uri = canvas.toDataURL('image/jpeg', q);
+        }
+        if (!smallest || uri.length < smallest.length) smallest = uri;
+        if (uri.length <= maxChars) return uri;
+      }
+      return smallest && smallest.length <= maxChars ? smallest : null;
+    }
+    function downscaleImageFile(file, maxDim, quality, cb, maxChars, preserveAlpha) {
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          cb(canvas.toDataURL('image/webp', quality));
+          cb(encodeCanvasFitting(img, maxDim, quality, maxChars || 800000, !!preserveAlpha));
         };
         img.onerror = function() { showToast('圖片讀取失敗'); };
         img.src = e.target.result;
       };
+      reader.onerror = function() { showToast('圖片讀取失敗'); };
       reader.readAsDataURL(file);
     }
     window.handleFullBodyUpload = function(event) {
@@ -2747,11 +2773,12 @@
       const file = event.target.files && event.target.files[0];
       if (!char || !file) return;
       downscaleImageFile(file, 800, 0.82, (dataUri) => {
+        if (!dataUri) { showToast('呢張圖太大，壓縮後都放唔入，請揀細啲嘅圖再試'); return; }
         char.fullBody = dataUri;
         renderFullBody(char);
         persistCharacter(char);
         showToast('全身圖已更新');
-      });
+      }, 600000, true);
       event.target.value = '';
     };
     window.removeFullBody = function() {
@@ -5753,6 +5780,7 @@ if (!matchedClass) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       downscaleImageFile(file, 1600, 0.82, async (dataUri) => {
+        if (!dataUri) { showToast('呢張背景圖太大，壓縮後都放唔入，請揀細啲嘅圖再試'); return; }
         playScene.background = dataUri;
         renderPlay(true);
         if (playRoom) {
@@ -5762,7 +5790,7 @@ if (!matchedClass) {
             playLastSnapshot = '';
           } catch (e) { showToast(escapeHtml(e.message || String(e))); }
         }
-      });
+      }, 800000, false);
       event.target.value = '';
     };
     window.clearPlayBackground = async function() {

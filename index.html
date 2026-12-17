@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-2346-ac-batch';
+    window.DW_BUILD = '20261217-2357-move-formula-text';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -3374,35 +3374,36 @@ const detail = (rolls.length? `[${rolls.map(r => r.value).join('+')}]`: '') + (c
 return { total, detail, rolls, constant};
 }
 
-function formulaConstant(formula, char) {
-const vals = formulaValues(char);
-let expr = String(formula || '').replace(/\s+/g, '');
-Object.keys(vals).forEach(k => { expr = expr.replace(new RegExp(k, 'g'), `(${vals[k]})`);});
-expr = expr.replace(/ATH/g, `(${vals.STR + vals.PROF})`);
-expr = expr.replace(/(\d*)d(\d+)/gi, '0');
-try { return Function('"use strict";return (' + (expr || '0') + ')')() || 0;} catch (e) { return 0;}
-}
-function formulaDiceText(formula, char) {
-const f = String(formula || '').replace(/\s+/g, '');
-const dice = f.match(/\d*d\d+(?:\+\d*d\d+)*/i);
-const c = formulaConstant(f, char);
-if (dice) return dice[0] + (c !== 0 ? formatMod(c) : '');
-return String(c);
+/* 招式列顯示計算算式本身（主持人 2026-12-17 更正），不換算實際數值；
+   施展擲骰仍按角色數值實際計算。 */
+function formulaDisplayText(formula, stripD20) {
+let f = String(formula || '').replace(/\s+/g, '');
+if (stripD20) f = f.replace(/^1d20\+/, '');
+f = f.replace(/MISSING_HALF/g, '所失生命一半')
+.replace(/ABS\(([^)]*)\)/g, '|$1|')
+.replace(/ATH/g, '武力加值＋熟練加值')
+.replace(/STR/g, '武力加值').replace(/DEX/g, '身法加值')
+.replace(/CON/g, '根骨加值').replace(/INT/g, '智力加值')
+.replace(/WIS/g, '神識加值').replace(/CHA/g, '魅力加值')
+.replace(/CHI/g, '炁加值').replace(/PROF/g, '熟練加值')
+.replace(/LVL/g, '等級')
+.replace(/\+/g, '＋').replace(/-/g, '－');
+return f;
 }
 function moveFormulaLine(m, char) {
 const lv = Math.max(1, Number(char?.level) || 1);
 const scaled = (base, scaling) => { let f = base; (Array.isArray(scaling) ? scaling : []).forEach(sc => { if (lv >= sc.level) f = sc.formula; }); return f; };
 const parts = [];
-if (m.hitFormula) parts.push(`命中 ${formatMod(formulaConstant(m.hitFormula, char))}`);
+if (m.hitFormula) parts.push(`命中：${formulaDisplayText(m.hitFormula, true)}`);
 const dmg = scaled(m.damageFormula, m.damageScaling);
-if (dmg) parts.push(`傷害 ${formulaDiceText(dmg, char)}${m.damageType ? ' ' + m.damageType : ''}`);
-if (m.dcFormula) parts.push(`DC ${formulaConstant(m.dcFormula, char)}`);
+if (dmg) parts.push(`傷害：${formulaDisplayText(dmg)}${m.damageType ? '（' + m.damageType + '）' : ''}`);
+if (m.dcFormula) parts.push(`DC：${formulaDisplayText(m.dcFormula)}`);
 const heal = scaled(m.healFormula, m.healScaling);
-if (heal) parts.push(`回復 ${formulaDiceText(heal, char)}`);
+if (heal) parts.push(`回復：${formulaDisplayText(heal)}`);
 const temp = scaled(m.tempHpFormula, m.tempHpScaling);
-if (temp) parts.push(`臨時生命 ${formulaDiceText(temp, char)}`);
-if (m.extraFormula && m.extraLabel) parts.push(`${m.extraLabel} ${formulaDiceText(scaled(m.extraFormula, m.extraScaling), char)}`);
-return parts.join('｜');
+if (temp) parts.push(`臨時生命：${formulaDisplayText(temp)}`);
+if (m.extraFormula && m.extraLabel) parts.push(`${m.extraLabel}：${formulaDisplayText(scaled(m.extraFormula, m.extraScaling))}`);
+return parts.join('；');
 }
 function moveCosts(move) {
 const costs = [];

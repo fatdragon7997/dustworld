@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261217-1747-qing-person';
+    window.DW_BUILD = '20261217-2221-creation-guide';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -209,6 +209,19 @@
 #dw-library .tabs button.on{background:#5a3d16;border-color:#c9a45c}
 #dw-library .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #dw-library .card{background:#241d17;border:1px solid #4a3a26;border-radius:12px;padding:14px;margin-bottom:12px;color:#f0e6d2}
+.dw-creation{margin:0 0 12px}
+.dw-creation>summary{cursor:pointer;font-family:"LXGW WenKai TC",serif;font-weight:700;font-size:22px;letter-spacing:.12em;color:var(--gold,#e6cd8a);list-style-position:outside}
+.dw-creation-grid{display:grid;grid-template-columns:1fr;gap:6px 28px;margin-top:10px;line-height:1.65;font-size:14.5px}
+@media(min-width:760px){.dw-creation-grid{grid-template-columns:1fr 1fr}.dw-creation-wide{grid-column:1/-1}}
+.dw-creation ul{margin:0;padding-left:1.2em}
+.dw-creation li{margin:3px 0}
+.dw-creation h4{margin:2px 0 6px;color:var(--gold,#e6cd8a);font-family:"LXGW WenKai TC",serif;font-size:17px;letter-spacing:.1em}
+.dw-creation a{color:#5ec9a8}
+.dw-creation-note{color:#b8a888;font-size:13px;margin:8px 0 0}
+.dw-creation table{border-collapse:collapse;width:100%;max-width:560px;margin:4px 0 10px}
+.dw-creation th,.dw-creation td{border:1px solid #4a3a26;padding:4px 10px;text-align:left}
+.dw-creation th{color:var(--gold,#e6cd8a)}
+
 #dw-library .card h3{margin:2px 0 10px;color:#c9a45c}
 #dw-library .small,#dw-book-overlay .small{font-size:12px;color:#b8a888}
 #dw-library .spells-paper{background:var(--paper);color:var(--paperink);border-radius:12px;padding:18px 22px}
@@ -6470,9 +6483,10 @@ function dwPersonsHtml(){
  return list.map(dwPersonCardHtml).join('');
 }
 function dwRenderPersonsOnly(){var w=document.getElementById('dw-persons-wrap');if(w)w.innerHTML=dwPersonsHtml();}
+function dwCreationGuideHtml(){return "<details class=\"card dw-creation\"><summary>創角資訊</summary><div class=\"dw-creation-grid\"><ul>\n<li>數值：Point Buy（<a href=\"https://chicken-dinner.com/5e/5e-point-buy.html\" target=\"_blank\" rel=\"noopener\">配點工具</a>）</li>\n<li>種族：人類（Human），得到的數值加值改為 1 個 +2 和 1 個 +1</li>\n<li>年齡：建議 15–20 歲，太老可能無命修練落去</li>\n<li>技能熟練：自選 3 個（煉丹、煉器無法在創角時選擇；煉器暫未開放）</li>\n<li>豁免：選 1 個熟練</li>\n<li>陣營：禁所有邪惡</li>\n<li>未來畫風：戰鬥風格</li>\n<li>個人背景：不是龍傲天背景即可</li>\n<li>功法：休整期時可以學習其他的功法，並不計算在總等級</li>\n<li>築基期：升至築基期需要服用築基丹，然後擲 1 個 1D20，高過 18 者成功築基。成功後：2 項數值 +2；自選任一豁免熟練</li>\n</ul><div><h4>屬性</h4><ul>\n<li><b>武力（STR）</b>：代表着角色戰鬥的天賦、觸覺，因而影響到攻擊的命中</li>\n<li><b>身法（DEX）</b>：代表着角色的敏捷，因而影響到角色的防禦力（AC）</li>\n<li><b>根骨（CON）</b>：代表着角色身體的強健，因而影響到角色的血量</li>\n<li><b>智力（INT）</b>：代表着角色的才智，因而影響到學習的速度、煉丹的把握</li>\n<li><b>神識（WIS）</b>：代表着角色的心智，因而影響到心靈攻擊的強弱和抵抗</li>\n<li><b>魅力（CHA）</b>：代表着角色在社交時的能力，在馴化靈獸或在社交場合時這些人會更得心應手</li>\n<li><b>炁（讀音：氣）</b>：代表着修仙者的修為，數字愈高法術和攻擊的傷害、防禦力、血量也會愈高，但不會對靈寵、法寶和陣法的數值有所增長。每升一級增加等同等級的炁力，在突破境界時也會增加若干炁力。招式公式中的炁加值按下表以等級計算。</li>\n</ul><p class=\"dw-creation-note\">血量：每等級根骨調整值 + 6，總和加上炁的調整值。防禦力（AC）：10（基值）+ 身法調整值 + 炁力調整值（另加功法等加值）。</p></div><div class=\"dw-creation-wide\"><h4>境界與炁加值</h4><table><thead><tr><th>境界</th><th>等級</th><th>炁加值</th></tr></thead><tbody><tr><td>凡人</td><td>1</td><td>—</td></tr><tr><td>煉氣期初期</td><td>2</td><td>+0</td></tr><tr><td>煉氣期中期</td><td>3</td><td>+1</td></tr><tr><td>煉氣期後期</td><td>4</td><td>+2</td></tr><tr><td>煉氣期大圓滿</td><td>5</td><td>+3</td></tr><tr><td>築基期初期</td><td>6</td><td>+5</td></tr><tr><td>築基期中期</td><td>7</td><td>+6</td></tr><tr><td>築基期後期</td><td>8</td><td>+7</td></tr><tr><td>築基期大圓滿</td><td>9</td><td>+8</td></tr><tr><td>結丹期初期</td><td>10</td><td>+10</td></tr><tr><td>結丹期中期</td><td>11</td><td>+12</td></tr><tr><td>結丹期後期</td><td>12</td><td>+14</td></tr><tr><td>結丹期大圓滿</td><td>13</td><td>+16</td></tr><tr><td>元嬰期初期</td><td>14</td><td>—</td></tr></tbody></table><p>資源：每套功法使用各自的資源，如真元、鬪氣、燈魂與金針；招式消耗按該功法所載的資源扣除，上限與回復方式見各功法原文。</p>\n<p class=\"small\">來源：<a href=\"https://app.notion.com/p/bcaf2b187cbe4cee81534502b9c810c6\" target=\"_blank\" rel=\"noopener\">Notion「創角資訊」</a>、<a href=\"https://app.notion.com/p/7e5a77773c8a463c8e153adaf05bd40b\" target=\"_blank\" rel=\"noopener\">「功法/庇佑」</a>（封塵功法未匯入）。</p></div></div></details>";}
 function dwLibraryHtml(){
  var cats=[''].concat(Array.from(new Set(dwTechniques().map(function(e){return e.category}))));
- var h='<h2 style="color:var(--gold)">設定庫 · 藏經閣</h2><div class="tabs">'+
+ var h='<h2 style="color:var(--gold)">設定庫 · 藏經閣</h2>'+dwCreationGuideHtml()+'<div class="tabs">'+
  '<button class="'+(DW.libTab==='shelf'?'on':'')+'" onclick="DW.libTab=\'shelf\';dwRenderLibrary()">功法書櫃</button>'+
  '<button class="'+(DW.libTab==='spells'?'on':'')+'" onclick="DW.libTab=\'spells\';dwRenderLibrary()">法術</button>'+
  '<button class="'+(DW.libTab==='persons'?'on':'')+'" onclick="DW.libTab=\'persons\';dwRenderLibrary()">人物</button></div>';

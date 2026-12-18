@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261218-0945-ac10-newcard';
+    window.DW_BUILD = '20261218-1000-input-grow';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -737,6 +737,11 @@
       white-space:pre-wrap;word-break:break-word;font-family:'LXGW WenKai TC','Noto Serif TC',serif}
     @media (min-width:640px){.play-dialogue-text{font-size:18px;line-height:2;min-height:3.8rem}}
     .play-type-cursor{color:#e6cd8a;animation:playCursorBlink .8s steps(1) infinite}
+    /* 發言輸入：長文自動增高（JS autoGrowPlayInput），上限後欄內捲；
+       16px 字體避免 iOS Safari 聚焦自動放大頁面 */
+    #play-input{resize:none;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      touch-action:pan-y;overscroll-behavior:contain;
+      font-size:16px;line-height:1.45;min-height:42px;max-height:min(35dvh,176px)}
     @keyframes playCursorBlink{50%{opacity:0}}
     .play-scene-bg{animation:playSceneZoom 45s ease-in-out infinite alternate}
     @keyframes playSceneZoom{from{transform:scale(1)}to{transform:scale(1.08)}}
@@ -5997,6 +6002,17 @@ if (!matchedClass) {
         throw e;
       }
     }
+    // 發言欄自動增高：跟內容長高，上限 min(35dvh,176px) 後欄內捲；清空即縮返一行
+    window.autoGrowPlayInput = function(el) {
+      el = el || document.getElementById('play-input');
+      if (!el) return;
+      const cap = Math.min(Math.round((window.innerHeight || 600) * 0.35), 176);
+      el.style.height = 'auto';
+      const h = Math.max(42, Math.min(el.scrollHeight, cap));
+      el.style.height = h + 'px';
+      el.style.overflowY = el.scrollHeight > cap ? 'auto' : 'hidden';
+    };
+    window.addEventListener('resize', () => autoGrowPlayInput());
     window.sendPlayMessage = async function() {
       if (!playRoom) return;
       const input = document.getElementById('play-input');
@@ -6004,12 +6020,12 @@ if (!matchedClass) {
       if (!text) return;
       const speaker = playCurrentSpeaker(playRoom);
       if (!speaker) { showToast('你未有已加入此房的角色，無法發言'); return; }
-      if (input) input.value = '';
+      if (input) { input.value = ''; autoGrowPlayInput(input); }
       try {
         await postPlayMessageOptimistic(speaker, text, '發言');
       } catch (e) {
         const cur = document.getElementById('play-input');
-        if (cur && !cur.value) cur.value = text; // give the text back
+        if (cur && !cur.value) { cur.value = text; autoGrowPlayInput(cur); } // give the text back
         showToast(escapeHtml(e.message || String(e)));
       }
     };
@@ -6115,12 +6131,12 @@ if (!matchedClass) {
       const opts = playSpeakerOptions(playRoom);
       playCurrentSpeaker(playRoom);
       if (!opts.length) return '<div class="text-xs text-amber-300">你未有已加入此房的角色，無法發言。</div>';
-      return '<div class="flex flex-wrap items-center gap-2">' +
+      return '<div class="flex flex-wrap items-end gap-2">' +
         '<select id="play-speaker" onchange="setPlaySpeaker(this.value)" class="bg-ink-950 border border-gold-500/40 rounded-lg px-2 py-2 text-sm text-parchment-100">' +
         opts.map(o => '<option value="' + escapeHtml(o.value) + '"' + (o.value === playSpeakerValue ? ' selected' : '') + '>' + escapeHtml(o.label) + '</option>').join('') +
         '</select>' +
         (playSpeakerValue === 'npc' ? '<input id="play-npc-name" value="' + escapeHtml(playNpcName) + '" oninput="setPlayNpcName(this.value)" placeholder="NPC 名" class="w-28 bg-ink-950 border border-gold-500/40 rounded-lg px-2 py-2 text-sm text-parchment-100" />' : '') +
-        '<input id="play-input" placeholder="輸入對白…" onkeydown="if(event.key===\'Enter\')sendPlayMessage()" class="flex-1 min-w-[160px] bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-sm text-parchment-100 focus:outline-none focus:border-jade-400" />' +
+        '<textarea id="play-input" rows="1" placeholder="輸入對白…" aria-label="輸入對白" oninput="autoGrowPlayInput(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendPlayMessage()}" class="flex-1 min-w-[160px] bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100 focus:outline-none focus:border-jade-400"></textarea>' +
         '<button onclick="sendPlayMessage()" class="px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">發言</button>' +
         '<button onclick="openRollFromCard()" class="px-3 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>從角色卡擲骰</button></div>';
     }
@@ -6557,7 +6573,7 @@ if (!matchedClass) {
       animatePlaySpeaker();
       if (preserveInput) {
         const input = document.getElementById('play-input');
-        if (input) { input.value = savedInput; if (savedFocus) input.focus(); }
+        if (input) { input.value = savedInput; autoGrowPlayInput(input); if (savedFocus) input.focus(); }
       }
       const editorScroll = document.getElementById('play-editor-scroll');
       if (editorScroll && window.__playEditorScroll) {

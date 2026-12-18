@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261218-0135-backstory-scroll';
+    window.DW_BUILD = '20261218-0835-scene-portraits';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -4715,11 +4715,7 @@ if (!matchedClass) {
       if (!playRoom) return [];
       const members = playMemberList(playRoom);
       if (isGMUser()) return members;
-      const me = String(currentPlayerName || '').trim().toLowerCase();
-      return members.filter(m => {
-        const c = playCharById(m.id);
-        return String((c && c.ownerPlayer) || m.ownerPlayer || '').trim().toLowerCase() === me;
-      });
+      return members.filter(m => playIsOwnMember(m));
     }
     window.closeRollCardPicker = function() {
       document.getElementById('roll-card-picker').classList.remove('open');
@@ -5111,8 +5107,29 @@ if (!matchedClass) {
       if (room && Array.isArray(room.members) && room.members.length) return room.members;
       return ((room && room.memberCharacterIds) || []).map(id => {
         const c = playCharById(id);
-        return { id, name: c ? c.name : ('角色 ' + id), ownerPlayer: c ? c.ownerPlayer : '' };
+        return { id, name: c ? c.name : ('角色 ' + id), ownerPlayer: c ? c.ownerPlayer : '',
+          avatar: c ? c.avatar : null, fullBody: c ? c.fullBody : null, color: c ? c.color : null };
       });
+    }
+    // 場景顯示用嘅角色外觀：自己角色庫有就用庫入面最新嘅；其他玩家
+    // 嘅角色唔喺自己庫入面，要用伺服器隨成員名單俾嘅頭像／全身圖，
+    // 唔係就其他人嘅立繪只會剩低名牌。
+    function playCharVisual(room, id) {
+      const c = playCharById(id);
+      const m = playMemberList(room).find(x => String(x.id) === String(id));
+      return {
+        name: (c && c.name) || (m && m.name) || '角色',
+        fullBody: (c && c.fullBody) || (m && m.fullBody) || null,
+        avatar: (c && c.avatar) || (m && m.avatar) || null,
+        color: (c && c.color) || (m && m.color) || null
+      };
+    }
+    function playIsOwnMember(m) {
+      if (!m) return false;
+      if (typeof m.isMine === 'boolean') return m.isMine;
+      const c = playCharById(m.id);
+      const owner = ((c && c.ownerPlayer) || m.ownerPlayer || '').trim().toLowerCase();
+      return owner === (currentPlayerName || '').trim().toLowerCase();
     }
     function playLastMessageText(room) {
       const lm = room && room.lastMessage;
@@ -5207,9 +5224,10 @@ if (!matchedClass) {
       let h = '<span class="flex items-center shrink-0">';
       shown.forEach((m, i) => {
         const c = playCharById(m.id);
-        const img = c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar
-          : (c && c.fullBody ? c.fullBody : null);
-        const bg = (c && c.color) || '#405a7d';
+        const avatar = (c && c.avatar) || m.avatar || null;
+        const fullBody = (c && c.fullBody) || m.fullBody || null;
+        const img = avatar && !/placehold\.co/.test(avatar) ? avatar : fullBody;
+        const bg = (c && c.color) || m.color || '#405a7d';
         h += '<span title="' + escapeHtml(m.name || '') + '" class="relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0" ' +
           'style="width:24px;height:24px;border:1px solid rgba(201,158,54,.6);background:' + escapeHtml(bg) + ';' + (i ? 'margin-left:-6px;' : '') + '">' +
           (img ? '<img src="' + escapeHtml(img) + '" alt="' + escapeHtml(m.name || '') + '" class="w-full h-full object-cover" />'
@@ -5240,12 +5258,7 @@ if (!matchedClass) {
       return d.toLocaleString('zh-Hant', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
     function playOwnMembers(room) {
-      const me = (currentPlayerName || '').trim().toLowerCase();
-      return playMemberList(room).filter(m => {
-        const c = playCharById(m.id);
-        const owner = ((c && c.ownerPlayer) || m.ownerPlayer || '').trim().toLowerCase();
-        return owner === me;
-      });
+      return playMemberList(room).filter(m => playIsOwnMember(m));
     }
     function playSpeakerOptions(room) {
       const opts = [];
@@ -5554,6 +5567,12 @@ if (!matchedClass) {
           playLastSnapshot = '';
           playStateVersion++;
           renderPlay(true);
+          // 新上台角色未喺成員名單（未有佢立繪圖）：即刻重新攞場景，
+          // 唔好等下輪 polling 先見到圖。
+          const knownIds = playMemberList(playRoom).map(m => String(m.id));
+          if ((playScene.stageCharacterIds || []).some(cid => !knownIds.includes(String(cid)))) {
+            refreshPlayScene(false);
+          }
         } else if (payload.type === 'room') {
           playLastSnapshot = '';
           refreshPlayScene(false);
@@ -5704,9 +5723,9 @@ if (!matchedClass) {
         : (typeof DW_IMG !== 'undefined' ? DW_IMG['hall-desktop'] : '');
       if (bg) urls.push(bg);
       playStageSlots().filter(Boolean).forEach(cid => {
-        const c = playCharById(cid);
-        const img = c && c.fullBody ? c.fullBody
-          : (c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : null);
+        const vis = playCharVisual(playRoom, cid);
+        const img = vis.fullBody
+          || (vis.avatar && !/placehold\.co/.test(vis.avatar) ? vis.avatar : null);
         if (img) urls.push(img);
       });
       const unique = Array.from(new Set(urls.filter(Boolean)));
@@ -6295,11 +6314,10 @@ if (!matchedClass) {
         h += '<div class="play-scene-fog fog-top"></div><div class="play-scene-fog fog-bottom"></div><div class="play-scene-shade"></div>';
         stageSlots.forEach((cid, i) => {
           if (!cid) return;
-          const c = playCharById(cid);
-          const m = playMemberList(playRoom).find(x => String(x.id) === String(cid));
-          const name = (c && c.name) || (m && m.name) || '角色';
-          const img = c && c.fullBody ? c.fullBody : null;
-          const avatar = c && c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : null;
+          const vis = playCharVisual(playRoom, cid);
+          const name = vis.name;
+          const img = vis.fullBody;
+          const avatar = vis.avatar && !/placehold\.co/.test(vis.avatar) ? vis.avatar : null;
           const isSpeaker = speakerId !== null && String(cid) === speakerId;
           const narration = !latest || latest.speakerType === 'narration' || speakerId === null;
           const left = positions[i] !== undefined ? positions[i] : 50;

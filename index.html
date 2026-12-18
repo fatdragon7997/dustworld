@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261218-1130-discord-notify';
+    window.DW_BUILD = '20261218-1505-editor-all-chars';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -5226,6 +5226,11 @@ if (!matchedClass) {
     let playLastSnapshot = '';
     let playHistoryOpen = false;
     let playEditorOpen = false;
+    // 主持人全角色目錄（伺服器）：編輯場景要顯示全部角色俾主持人揀，
+    // 唔可以只靠本地 roster（可能未齊）或房間成員名單。
+    let playCharDirectory = null; // null=未載入
+    let playCharDirectoryLoading = false;
+    let playCharDirectoryError = '';
     let playCreateOpen = false;
     let playMembersEditId = null;
     let playSpeakerValue = '';
@@ -5359,6 +5364,44 @@ if (!matchedClass) {
       return { text: full.slice(0, playTypeShown), typing: playTypeShown < full.length };
     }
     function playCharById(id) { return roster.find(c => String(c.id) === String(id)) || null; }
+    // 編輯場景／成員揀選用嘅全體角色：本地 roster + 伺服器全角色目錄
+    // + 房間成員合併去重，本地資料優先（最新），目錄補齊未喺本地嘅角色。
+    function playEditorRoster() {
+      const byId = new Map();
+      const add = (c) => {
+        if (!c || c.id === undefined || c.id === null) return;
+        const key = String(c.id);
+        const prev = byId.get(key);
+        if (!prev) { byId.set(key, Object.assign({}, c, { id: key })); return; }
+        ['name', 'ownerPlayer', 'avatar', 'fullBody', 'color'].forEach(f => {
+          if (!prev[f] && c[f]) prev[f] = c[f];
+        });
+      };
+      roster.forEach(add);
+      (playCharDirectory || []).forEach(add);
+      if (playRoom) playMemberList(playRoom).forEach(add);
+      return Array.from(byId.values()).sort((a, b) =>
+        String(a.ownerPlayer || '').localeCompare(String(b.ownerPlayer || ''), 'zh-Hant') ||
+        String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant'));
+    }
+    function playEditorCharById(id) {
+      return playCharById(id) ||
+        playEditorRoster().find(c => String(c.id) === String(id)) || null;
+    }
+    async function loadPlayCharDirectory() {
+      if (!isGMUser() || playCharDirectoryLoading) return;
+      playCharDirectoryLoading = true;
+      try {
+        const body = await cloudApiRequest('/api/dustworld/characters/directory',
+          'GET', undefined, '全部角色讀取');
+        playCharDirectory = Array.isArray(body.characters) ? body.characters : [];
+        playCharDirectoryError = '';
+      } catch (e) {
+        playCharDirectoryError = e.message || String(e);
+      }
+      playCharDirectoryLoading = false;
+      if (playEditorOpen || playCreateOpen || playManageOpenId) renderPlay(true);
+    }
     function playMemberList(room) {
       if (room && Array.isArray(room.members) && room.members.length) return room.members;
       return ((room && room.memberCharacterIds) || []).map(id => {
@@ -5493,8 +5536,9 @@ if (!matchedClass) {
       return h + '</span>';
     }
     function playMemberCheckRowsHtml(attr, checkedIds) {
-      if (!roster.length) return '<div class="text-sm text-parchment-300/75">角色庫尚無角色，可先建立場景，之後再加入成員。</div>';
-      return '<div class="space-y-1.5">' + roster.map(c => {
+      const all = playEditorRoster();
+      if (!all.length) return '<div class="text-sm text-parchment-300/75">角色庫尚無角色，可先建立場景，之後再加入成員。</div>';
+      return '<div class="space-y-1.5">' + all.map(c => {
         const checked = checkedIds.includes(String(c.id));
         const img = c.avatar && !/placehold\.co/.test(c.avatar) ? c.avatar : (c.fullBody || null);
         return '<label class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 cursor-pointer border ' +
@@ -6062,7 +6106,11 @@ if (!matchedClass) {
       startPlayPolling();
     };
     window.setPlayMode = function(mode) { playMode = mode; renderPlay(true); };
-    window.togglePlayCreate = function() { playCreateOpen = !playCreateOpen; renderPlay(); };
+    window.togglePlayCreate = function() {
+      playCreateOpen = !playCreateOpen;
+      if (playCreateOpen) loadPlayCharDirectory();
+      renderPlay();
+    };
     window.togglePlayHistory = function() {
       playHistoryOpen = !playHistoryOpen;
       if (playHistoryOpen) { playHistoryPinned = true; playHistoryJustOpened = true; }
@@ -6087,8 +6135,16 @@ if (!matchedClass) {
         window.__playBgDraft = String(playScene.background || '').indexOf('asset:') === 0
           ? String(playScene.background).slice(6) : 'hall-desktop';
         window.__playEditorScroll = 0;
+        window.__playEditorSearch = '';
+        loadPlayCharDirectory();
       }
       renderPlay(true);
+    };
+    window.playEditorSearchInput = function(v) {
+      window.__playEditorSearch = v;
+      renderPlay(true);
+      const el = document.getElementById('play-editor-search');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     };
     window.playSlotDraftChange = function(i, value) {
       if (!Array.isArray(window.__playSlotDraft)) window.__playSlotDraft = ['auto','auto','auto','auto','auto'];
@@ -6098,15 +6154,27 @@ if (!matchedClass) {
         window.__playSlotDraft = window.__playSlotDraft.map((v, j) =>
           (j !== i && String(v) === String(value)) ? 'auto' : v);
       }
-      window.__playStageDraft = playCheckedIds('play-stage-member');
+      if (!Array.isArray(window.__playStageDraft)) {
+        window.__playStageDraft = playCheckedIds('play-stage-member');
+      }
       if (value !== 'auto' && value !== 'empty' &&
           !window.__playStageDraft.includes(String(value))) {
         window.__playStageDraft.push(String(value));
       }
       renderPlay(true);
     };
-    window.playStageDraftChange = function() {
-      window.__playStageDraft = playCheckedIds('play-stage-member');
+    window.playStageDraftChange = function(id, checked) {
+      // 用 draft 集合增減，唔好讀 DOM：搜尋篩走咗嘅已選角色唔會俾人誤刪。
+      if (!Array.isArray(window.__playStageDraft)) {
+        window.__playStageDraft = playCheckedIds('play-stage-member');
+      }
+      const key = String(id);
+      if (checked && !window.__playStageDraft.includes(key)) {
+        window.__playStageDraft.push(key);
+      }
+      if (!checked) {
+        window.__playStageDraft = window.__playStageDraft.filter(v => String(v) !== key);
+      }
       // 取消場上勾選，同時清走佢嘅指定企位
       if (Array.isArray(window.__playSlotDraft)) {
         window.__playSlotDraft = window.__playSlotDraft.map(v =>
@@ -6121,6 +6189,7 @@ if (!matchedClass) {
     };
     window.togglePlayManage = function(roomId) {
       playManageOpenId = String(playManageOpenId) === String(roomId) ? null : roomId;
+      if (playManageOpenId) loadPlayCharDirectory();
       window.__playManageRoomId = String(roomId); window.__playManageName = undefined;
       renderPlay();
     };
@@ -6268,7 +6337,9 @@ if (!matchedClass) {
         ? window.__playSlotDraft : ['auto','auto','auto','auto','auto'];
       const slotAssignments = draft.map(v => v === 'auto' ? null : (v === 'empty' ? '' : String(v)));
       const assignedIds = slotAssignments.filter(v => v);
-      let stageCharacterIds = playCheckedIds('play-stage-member');
+      let stageCharacterIds = Array.isArray(window.__playStageDraft)
+        ? window.__playStageDraft.map(String)
+        : playCheckedIds('play-stage-member');
       assignedIds.forEach(id => { if (!stageCharacterIds.includes(id)) stageCharacterIds.push(id); });
       const lockedCharacterIds = assignedIds.slice();
       const isUploadBg = playScene.background &&
@@ -6283,6 +6354,8 @@ if (!matchedClass) {
         playEditorOpen = false;
         playLastSnapshot = '';
         renderPlay(true);
+        // 新加入成員嘅立繪／發言身份即刻更新，唔使等 polling。
+        refreshPlayScene(false);
         showToast('場景已保存');
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
     };
@@ -6685,6 +6758,14 @@ if (!matchedClass) {
             return '<span class="inline-flex items-center justify-center rounded shrink-0 font-bold" style="width:' + size + 'px;height:' + size + 'px;border:2px solid #c83e37;color:#e0655c;background:' + escapeHtml((c && c.color) || '#1b2026') + ';font-family:\'Ma Shan Zheng\',serif;font-size:' + (size >= 36 ? 14 : 12) + 'px">' +
               escapeHtml(((c && c.name) || '?').charAt(0)) + '</span>';
           };
+          const editorAll = playEditorRoster();
+          const editorMemberIds = playMemberList(playRoom).map(m => String(m.id));
+          const editorSearch = String(window.__playEditorSearch || '').trim().toLowerCase();
+          const editorShown = editorSearch
+            ? editorAll.filter(c =>
+                String(c.name || '').toLowerCase().includes(editorSearch) ||
+                String(c.ownerPlayer || '').toLowerCase().includes(editorSearch))
+            : editorAll;
           h += '<div class="absolute inset-0 z-40 flex items-stretch justify-end" style="background:rgba(5,6,8,.55)" role="dialog" aria-label="編輯場景">' +
             '<button onclick="togglePlayEditor()" aria-label="關閉編輯場景" class="flex-1 cursor-default"></button>' +
             '<div class="flex flex-col min-h-0 shadow-2xl" style="width:min(94%,28rem);border-left:1px solid rgba(201,158,54,.45);background:rgba(10,12,14,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)">' +
@@ -6713,7 +6794,7 @@ if (!matchedClass) {
             '<p class="mt-1 text-xs leading-relaxed" style="color:#b8ab8d">逐個企位揀企邊位角色：指定咗嘅角色固定企該位，唔會被其他角色講話時替換走；「自動安排」由系統按場上角色次序填位，第 6 位起講話時會替換最耐無講話嘅自動企位入場；「空位」就唔企人。揀咗角色嘅企位，嗰位角色會同時加入場上角色同成為本場景成員。</p>' +
             '<div class="mt-2 grid grid-cols-5 gap-1.5" aria-label="企位排位預覽">' +
             slotDraft.map((v, i) => {
-              const c = (v !== 'auto' && v !== 'empty') ? playCharById(v) : null;
+              const c = (v !== 'auto' && v !== 'empty') ? playEditorCharById(v) : null;
               const assigned = !!c;
               return '<div class="flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-center" style="border-color:' +
                 (assigned ? 'rgba(230,190,90,.65)' : 'rgba(201,158,54,.25)') +
@@ -6732,30 +6813,44 @@ if (!matchedClass) {
               'class="min-w-0 flex-1 rounded-lg px-2.5 text-sm font-semibold text-parchment-100 outline-none" style="min-height:44px;border:1px solid rgba(201,158,54,.4);background:#121519">' +
               '<option value="auto"' + (v === 'auto' ? ' selected' : '') + '>自動安排</option>' +
               '<option value="empty"' + (v === 'empty' ? ' selected' : '') + '>空位（唔企人）</option>' +
-              roster.map(c => '<option value="' + escapeHtml(c.id) + '"' +
+              editorAll.map(c => '<option value="' + escapeHtml(c.id) + '"' +
                 (String(v) === String(c.id) ? ' selected' : '') + '>' +
                 escapeHtml(c.name + (c.ownerPlayer ? '（' + c.ownerPlayer + '）' : '')) + '</option>').join('') +
               '</select></label>'
             ).join('') + '</div></div>' +
-            // 段落 3：場上角色（角色庫）
-            '<div><div class="text-sm font-bold" style="color:#f5d782">場上角色（角色庫）</div>' +
-            '<p class="mt-1 text-xs leading-relaxed" style="color:#b8ab8d">加入場上嘅角色同時成為本場景成員（所屬玩家可入場景發言）；移除場上唔會移除成員資格，要移除成員請返列表「管理」。場上多過五位時，未有指定企位嘅角色講話會替換自動企位入場。角色全身圖入場景會放大成大半身顯示，只露腰部以上。</p>' +
-            (!roster.length
+            // 段落 3：場上角色（全部角色，唔只係已加入成員）
+            '<div><div class="text-sm font-bold" style="color:#f5d782">場上角色（全部角色）</div>' +
+            '<p class="mt-1 text-xs leading-relaxed" style="color:#b8ab8d">呢度顯示全部玩家嘅角色，唔只係已加入本場景嘅成員。勾選未加入嘅角色，保存後佢會同時成為本場景成員（所屬玩家可入場景發言）；移除場上唔會移除成員資格，要移除成員請返列表「管理」。場上多過五位時，未有指定企位嘅角色講話會替換自動企位入場。</p>' +
+            '<input id="play-editor-search" type="search" value="' + escapeHtml(window.__playEditorSearch || '') + '" oninput="playEditorSearchInput(this.value)" placeholder="搜尋角色名或玩家名" aria-label="搜尋角色" class="mt-2 w-full rounded-lg px-3 text-sm text-parchment-100 outline-none" style="min-height:40px;border:1px solid rgba(201,158,54,.4);background:#121519" />' +
+            (playCharDirectoryLoading
+              ? '<p class="mt-2 text-xs" style="color:#b8ab8d">載入全部角色中…</p>' : '') +
+            (playCharDirectoryError
+              ? '<p class="mt-2 text-xs" style="color:#f0a49e">全部角色載入失敗（' + escapeHtml(playCharDirectoryError) + '），暫時只顯示本地角色。</p>' : '') +
+            (!editorAll.length
               ? '<p class="mt-2 text-sm" style="color:#b8ab8d">角色庫尚無角色。</p>'
+              : !editorShown.length
+              ? '<p class="mt-2 text-sm" style="color:#b8ab8d">搜尋唔到符合嘅角色。</p>'
               : '<div class="mt-2 space-y-1.5" aria-label="加入場景的角色列表">' +
-                roster.map(c => {
+                editorShown.map((c, idx) => {
                   const checked = stageDraft.includes(String(c.id));
                   const slotIdx = slotDraft.findIndex(v => String(v) === String(c.id));
-                  return '<div class="flex items-center gap-2 rounded-lg border px-3 py-2" style="min-height:44px;border-color:' +
+                  const isMember = editorMemberIds.includes(String(c.id));
+                  const owner = c.ownerPlayer || '未有玩家';
+                  const prevOwner = idx ? (editorShown[idx - 1].ownerPlayer || '未有玩家') : null;
+                  return (owner !== prevOwner
+                    ? '<div class="pt-2 text-xs font-bold" style="color:#5ec9a8">' + escapeHtml(owner) + '</div>' : '') +
+                    '<div class="flex items-center gap-2 rounded-lg border px-3 py-2" style="min-height:44px;border-color:' +
                     (checked ? 'rgba(230,190,90,.65)' : 'rgba(201,158,54,.25)') +
                     ';background:' + (checked ? 'rgba(201,158,54,.12)' : 'rgba(255,255,255,.03)') + '">' +
                     '<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">' +
                     '<input type="checkbox" data-play-stage-member value="' + escapeHtml(c.id) + '"' +
                     (checked ? ' checked' : '') +
-                    ' onchange="playStageDraftChange()" aria-label="' + (checked ? '移除角色 ' : '加入角色 ') + escapeHtml(c.name) + '" class="shrink-0" style="width:16px;height:16px;accent-color:#c99e36" />' +
+                    ' onchange="playStageDraftChange(\'' + escapeHtml(c.id) + '\', this.checked)" aria-label="' + (checked ? '移除角色 ' : '加入角色 ') + escapeHtml(c.name) + '" class="shrink-0" style="width:16px;height:16px;accent-color:#c99e36" />' +
                     charAvatarHtml(c, 32) +
                     '<span class="min-w-0 truncate text-sm font-semibold text-parchment-100">' + escapeHtml(c.name) +
-                    (c.ownerPlayer ? '<span class="ml-1.5 text-xs font-normal" style="color:#b8ab8d">' + escapeHtml(c.ownerPlayer) + '</span>' : '') +
+                    '<span class="ml-1.5 inline-flex items-center rounded px-1.5 font-bold" style="font-size:10px;padding-top:1px;padding-bottom:1px;' +
+                    (isMember ? 'background:rgba(94,201,168,.18);color:#5ec9a8' : 'background:rgba(223,209,180,.12);color:#b8ab8d') + '">' +
+                    (isMember ? '已是成員' : '未加入') + '</span>' +
                     (slotIdx >= 0 ? '<span class="ml-1.5 inline-flex items-center gap-0.5 rounded px-1.5 font-black" style="background:#c99e36;color:#0a0c0e;font-size:10px;padding-top:1px;padding-bottom:1px"><i class="fa-solid fa-lock" style="font-size:10px"></i>企位' + slotShort[slotIdx] + '</span>' : '') +
                     '</span></label>' +
                     (checked ? '<i class="fa-solid fa-check shrink-0" style="font-size:15px;color:#e6be5a"></i>' : '') +

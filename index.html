@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261218-1000-input-grow';
+    window.DW_BUILD = '20261218-1130-discord-notify';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -939,6 +939,9 @@
           <span id="sync-status-badge" class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold">連接中</span>
           <i class="fa-solid fa-repeat text-[10px] text-parchment-300/60 ml-0.5"></i>
         </button>
+        <button onclick="openNotificationSettings()" id="notification-settings-btn" class="px-3 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 border border-gold-500/40 text-gold-300 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5" title="設定 Discord 通知">
+          <i class="fa-solid fa-bell"></i><span class="hidden sm:inline">通知設定</span>
+        </button>
         <button onclick="retryCharacterSync()" id="sync-retry-btn" class="hidden px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-bold transition items-center gap-1.5" title="立即重試將本機角色同步到雲端">
           <i class="fa-solid fa-rotate"></i><span>重試同步</span>
         </button>
@@ -1673,6 +1676,46 @@
     </div>
   </div>
 
+
+  <!-- Discord 通知設定：玩家填 Discord 用戶 ID，主持人設定 Webhook -->
+  <div id="notification-settings-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="dao-card rounded-2xl max-w-md w-full p-6 space-y-4 bg-ink-900 border-gold-400/60 shadow-2xl max-h-[92dvh] overflow-y-auto">
+      <div class="text-center space-y-2 border-b border-gold-500/20 pb-3">
+        <h3 class="font-calligraphy text-3xl text-gold-400 tracking-wider">通知設定</h3>
+        <p class="text-xs text-parchment-200/80 leading-relaxed">
+          填咗 Discord 用戶 ID 之後，跑團場景有新對白，系統會喺 Discord tag 你，手機即刻收到通知，唔使開住瀏覽器。
+        </p>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-jade-300 block">Discord 用戶 ID（17 至 20 位數字，唔係用戶名）</label>
+        <input type="text" id="discord-id-input" inputmode="numeric" autocomplete="off" placeholder="例如：123456789012345678" class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+        <p class="text-[11px] text-parchment-300/70 leading-relaxed">
+          點拎 ID：Discord 設定 → 進階 → 開「開發者模式」，之後長按／右鍵自己個名 →「複製用戶 ID」。留空儲存即清除，唔再收通知。
+        </p>
+        <p id="discord-settings-status" class="text-xs text-jade-300"></p>
+        <div class="flex justify-end gap-2.5 pt-1">
+          <button onclick="saveMyDiscordId()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm shadow-lg">儲存 ID</button>
+        </div>
+      </div>
+      <div id="discord-webhook-wrap" class="space-y-2 border-t border-gold-500/20 pt-4 hidden">
+        <label class="text-xs text-jade-300 block">Discord 通知 Webhook（主持人專用）</label>
+        <p id="discord-webhook-status" class="text-xs text-parchment-300/80"></p>
+        <input type="password" id="discord-webhook-input" autocomplete="off" placeholder="貼上 Webhook 連結…" class="w-full bg-ink-950 border border-gold-500/50 rounded-xl px-3.5 py-2.5 text-base text-parchment-100 focus:outline-none focus:border-jade-400" />
+        <p class="text-[11px] text-parchment-300/70 leading-relaxed">
+          點開 Webhook：Discord 伺服器揀一個頻道 → 頻道設定 → 整合 → Webhook → 新增 Webhook → 複製 Webhook 網址，貼喺上面儲存。連結只存伺服器，唔會顯示俾玩家。玩家 ID 可以喺角色庫「玩家名單」幫佢哋填。
+        </p>
+        <div class="flex flex-wrap justify-end gap-2.5 pt-1">
+          <button onclick="clearDiscordWebhook()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">清除</button>
+          <button onclick="testDiscordWebhook()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 border border-jade-500/40 text-jade-300 text-sm font-semibold">測試通知</button>
+          <button onclick="saveDiscordWebhook()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm shadow-lg">儲存 Webhook</button>
+        </div>
+      </div>
+      <div class="flex justify-end pt-1">
+        <button onclick="closeNotificationSettings()" class="px-4 py-2 rounded-lg bg-ink-800 hover:bg-ink-700 text-parchment-200 text-sm">關閉</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Dice Toast Notification Container -->
   <div id="dice-toast-container" class="fixed bottom-24 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
   <button id="dice-log-btn" onclick="toggleDiceLog()" title="擲骰記錄"><i class="fa-solid fa-dice-d20"></i>擲骰記錄<span id="dice-log-badge"></span></button>
@@ -1769,6 +1812,12 @@
     const HOST_TOKEN_STORAGE_KEY = 'xianxia_host_token_v1';
     let hostToken = localStorage.getItem(HOST_TOKEN_STORAGE_KEY) || '';
     let hostReauthPrompted = false;
+    // Discord 通知設定（存伺服器，跟玩家名走）
+    let myDiscordUserId = '';
+    let discordWebhookConfigured = false;
+    let discordWebhookMasked = null;
+    let discordIdsByPlayer = {}; // 主持人玩家名單用：playerKey -> Discord ID
+    let discordDraftByPlayer = {}; // 未儲存嘅輸入，名冊重繪時保留
     let hostLoginInFlight = false;
     let roster = [];
     let activeCharacterId = null;
@@ -2658,6 +2707,20 @@
               </div>
               <div class="flex flex-wrap items-center gap-2">${playerChips}</div>
               ${rosterPlayerFilter ? '<button type="button" onclick="setRosterPlayerFilter(\'\')" class="text-xs text-jade-300 hover:text-jade-200 font-semibold transition">顯示全部</button>' : ''}
+            </div>
+            <div class="mt-3 pt-3 border-t border-gold-500/20 space-y-2">
+              <div class="text-xs text-parchment-300/80"><i class="fa-solid fa-bell text-gold-400 mr-1.5"></i>Discord 通知 ID（有新對白會 tag 佢；玩家可以自己喺「通知設定」填，主持人亦可以喺度幫佢填）</div>
+              ${players.map(player => `
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-parchment-100 min-w-20">${escapeHtml(player.name)}${player.key === currentPlayerKey ? '（我）' : ''}</span>
+                  <input type="text" inputmode="numeric" autocomplete="off" placeholder="Discord 用戶 ID（留空＝唔通知）"
+                    data-discord-player-key="${escapeHtml(player.key)}"
+                    value="${escapeHtml(discordDraftByPlayer[player.key] ?? discordIdsByPlayer[player.key] ?? '')}"
+                    oninput="onDiscordDraftInput(this)"
+                    class="flex-1 min-w-44 bg-ink-950 border border-gold-500/40 rounded-lg px-2.5 py-1.5 text-sm text-parchment-100 focus:outline-none focus:border-jade-400" />
+                  <button type="button" data-discord-player-name="${escapeHtml(player.name)}" onclick="savePlayerDiscordId(this)"
+                    class="px-3 py-1.5 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-xs font-bold transition">儲存</button>
+                </div>`).join('')}
             </div>`;
         }
       }
@@ -4969,6 +5032,161 @@ if (!matchedClass) {
       }
     }
 
+
+    // --- Discord 通知設定 ---
+    function cleanDiscordIdInput(v) {
+      let text = String(v || '').trim();
+      const mention = text.match(/^<@!?(\d+)>$/);
+      if (mention) text = mention[1];
+      text = text.replace(/\s+/g, '');
+      if (!text) return '';
+      return /^\d{17,20}$/.test(text) ? text : null;
+    }
+
+    async function loadNotificationSettings() {
+      if (!currentPlayerName || (isHostName(currentPlayerName) && !hasHostToken())) return;
+      try {
+        const body = await cloudApiRequest('/api/dustworld/notification-settings', 'GET', undefined, '通知設定讀取');
+        myDiscordUserId = body.discordUserId || '';
+        discordIdsByPlayer[(currentPlayerName || '').trim().toLowerCase()] = myDiscordUserId;
+        if (body.isHost) {
+          discordWebhookConfigured = !!body.webhookConfigured;
+          discordWebhookMasked = body.webhookMasked || null;
+          const playersBody = await cloudApiRequest('/api/dustworld/notification-settings/players', 'GET', undefined, '玩家 Discord 設定讀取');
+          (playersBody.players || []).forEach(pl => {
+            discordIdsByPlayer[String(pl.playerName || '').trim().toLowerCase()] = pl.discordUserId || '';
+          });
+          if (!activeCharacterId) renderRosterLibrary();
+        }
+      } catch (err) {
+        console.warn('Notification settings load failed:', err);
+      }
+    }
+
+    function renderNotificationSettingsStatus() {
+      const status = document.getElementById('discord-settings-status');
+      if (status) {
+        status.textContent = myDiscordUserId
+          ? '已設定：場景有新對白會喺 Discord tag 你。'
+          : '未設定 ID，暫時唔會收到 Discord 通知。';
+      }
+      const wrap = document.getElementById('discord-webhook-wrap');
+      if (wrap) wrap.classList.toggle('hidden', !isGMUser());
+      const webhookStatus = document.getElementById('discord-webhook-status');
+      if (webhookStatus) {
+        webhookStatus.textContent = discordWebhookConfigured
+          ? ('已設定 Webhook：' + (discordWebhookMasked || '••••') + '（貼新連結可以更換）')
+          : '未設定 Webhook：未設定之前唔會發 Discord 通知。';
+      }
+    }
+
+    window.openNotificationSettings = function() {
+      if (!currentPlayerName || (isHostName(currentPlayerName) && !hasHostToken())) {
+        openPlayerLoginModal();
+        return;
+      }
+      document.getElementById('discord-id-input').value = myDiscordUserId || '';
+      document.getElementById('discord-webhook-input').value = '';
+      renderNotificationSettingsStatus();
+      const modal = document.getElementById('notification-settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      loadNotificationSettings().then(() => {
+        document.getElementById('discord-id-input').value = myDiscordUserId || '';
+        renderNotificationSettingsStatus();
+      });
+    };
+
+    window.closeNotificationSettings = function() {
+      const modal = document.getElementById('notification-settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.saveMyDiscordId = async function() {
+      const discordUserId = cleanDiscordIdInput(document.getElementById('discord-id-input').value);
+      if (discordUserId === null) {
+        showToast('Discord 用戶 ID 格式不正確，要 17 至 20 位數字');
+        return;
+      }
+      try {
+        await cloudApiRequest('/api/dustworld/notification-settings', 'PUT', { discordUserId }, 'Discord ID 儲存');
+        myDiscordUserId = discordUserId;
+        const key = (currentPlayerName || '').trim().toLowerCase();
+        discordIdsByPlayer[key] = discordUserId;
+        delete discordDraftByPlayer[key];
+        renderNotificationSettingsStatus();
+        if (!activeCharacterId) renderRosterLibrary();
+        showToast(discordUserId ? 'Discord ID 已儲存' : 'Discord ID 已清除');
+      } catch (err) {
+        showToast((err && err.message) || '儲存失敗');
+      }
+    };
+
+    window.onDiscordDraftInput = function(input) {
+      discordDraftByPlayer[input.dataset.discordPlayerKey] = input.value;
+    };
+
+    window.savePlayerDiscordId = async function(btn) {
+      const playerName = btn.dataset.discordPlayerName || '';
+      const key = playerName.trim().toLowerCase();
+      const discordUserId = cleanDiscordIdInput(discordDraftByPlayer[key] ?? discordIdsByPlayer[key] ?? '');
+      if (discordUserId === null) {
+        showToast('Discord 用戶 ID 格式不正確，要 17 至 20 位數字');
+        return;
+      }
+      try {
+        await cloudApiRequest('/api/dustworld/notification-settings', 'PUT', { playerName, discordUserId }, '玩家 Discord ID 儲存');
+        discordIdsByPlayer[key] = discordUserId;
+        delete discordDraftByPlayer[key];
+        if (key === (currentPlayerName || '').trim().toLowerCase()) myDiscordUserId = discordUserId;
+        renderRosterLibrary();
+        showToast('已儲存 ' + playerName + ' 嘅 Discord ID');
+      } catch (err) {
+        showToast((err && err.message) || '儲存失敗');
+      }
+    };
+
+    window.saveDiscordWebhook = async function() {
+      const webhookUrl = document.getElementById('discord-webhook-input').value.trim();
+      if (!webhookUrl) {
+        showToast('請先貼上 Webhook 連結');
+        return;
+      }
+      try {
+        const body = await cloudApiRequest('/api/dustworld/notification-settings/webhook', 'PUT', { webhookUrl }, 'Webhook 儲存');
+        discordWebhookConfigured = !!body.webhookConfigured;
+        discordWebhookMasked = body.webhookMasked || null;
+        document.getElementById('discord-webhook-input').value = '';
+        renderNotificationSettingsStatus();
+        showToast('Discord Webhook 已儲存');
+      } catch (err) {
+        showToast((err && err.message) || '儲存失敗');
+      }
+    };
+
+    window.clearDiscordWebhook = async function() {
+      try {
+        const body = await cloudApiRequest('/api/dustworld/notification-settings/webhook', 'PUT', { webhookUrl: '' }, 'Webhook 清除');
+        discordWebhookConfigured = !!body.webhookConfigured;
+        discordWebhookMasked = body.webhookMasked || null;
+        document.getElementById('discord-webhook-input').value = '';
+        renderNotificationSettingsStatus();
+        showToast('Discord Webhook 已清除，唔再發通知');
+      } catch (err) {
+        showToast((err && err.message) || '清除失敗');
+      }
+    };
+
+    window.testDiscordWebhook = async function() {
+      try {
+        await cloudApiRequest('/api/dustworld/notification-settings/webhook/test', 'POST', {}, 'Webhook 測試');
+        showToast('測試通知已發出，去 Discord 望下');
+      } catch (err) {
+        showToast((err && err.message) || '測試失敗');
+      }
+    };
+
     function mergeDwTechniquesIntoClasses() {
       try {
         if (typeof DW_LIBRARY === 'undefined') return;
@@ -6647,6 +6865,7 @@ if (!matchedClass) {
         renderSyncStatus();
         flushCharacterSync(true);
         loadDiceLog();
+        loadNotificationSettings();
       } catch (err) {
         console.warn('Cloud sync boot failed:', err);
         syncLastError = (err && err.message) || String(err);

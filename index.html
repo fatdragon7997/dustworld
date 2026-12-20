@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261220-1413-jinghai-lv6';
+    window.DW_BUILD = '20261220-1426-card-fields';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1121,18 +1121,10 @@
             </div>
 
             <!-- 其他基本資料一行 -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="text-[11px] text-jade-400 block">種族 / 靈根體質</label>
                 <input type="text" data-field="race" data-lockable="true" value="人類 (Human)" class="input-dao w-full text-sm font-semibold py-1 px-1.5 rounded-t" />
-              </div>
-              <div>
-                <label class="text-[11px] text-parchment-300/70 block">年齡 & 出身</label>
-                <input type="text" data-field="background" data-lockable="true" placeholder="建議15-20歲・出身背景" value="" class="input-dao w-full text-sm font-semibold py-1 px-1.5 rounded-t" />
-              </div>
-              <div>
-                <label class="text-[11px] text-parchment-300/70 block">出身背景 / 宗門</label>
-                <input type="text" data-field="background" data-lockable="true" value="青雲門外門弟子" class="input-dao w-full text-sm font-semibold py-1 px-1.5 rounded-t" />
               </div>
               <div>
                 <label class="text-[11px] text-parchment-300/70 block">心性陣營</label>
@@ -1161,14 +1153,6 @@
         <!-- LEFT COLUMN (5 cols): 緊湊版六維根骨、豁免與道法技能 -->
         <div class="lg:col-span-5 space-y-4">
           
-          <!-- Saving Throws (護道豁免 - 緊湊排列) -->
-          <div class="dao-card rounded-2xl p-3.5">
-            <h2 class="font-calligraphy text-lg text-gold-400 tracking-wider border-b border-gold-500/20 pb-1.5 mb-2.5">
-              <i class="fa-solid fa-shield-halved text-jade-400 mr-1.5"></i>護道豁免檢定
-            </h2>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs" id="saves-container"></div>
-          </div>
-
           <!-- Skills (修真百藝 / 技能 - 緊湊雙欄) -->
           <div class="dao-card rounded-2xl p-3.5">
             <div class="flex items-center justify-between border-b border-gold-500/20 pb-1.5 mb-2">
@@ -3089,29 +3073,6 @@
                 <button onclick="rollCustomDice('1d20${modStr}', '${escapeHtml(abName)}檢定')" class="plaque-btn">檢定</button>
                 <button onclick="rollCustomDice('1d20${saveStr}', '${escapeHtml(abName)}豁免檢定')" class="plaque-btn">豁免</button>
               </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // 2. 護道豁免檢定
-      const savesContainer = document.getElementById('saves-container');
-      if (savesContainer) {
-        savesContainer.innerHTML = ABILITIES.map(ab => {
-          const isProf = !!saveProfs[ab.key];
-          const total = getAbilityMod(char, ab.key) + (isProf ? prof : 0);
-          const totalStr = formatMod(total);
-          return `
-            <div class="flex items-center justify-between bg-ink-950/75 border border-gold-500/20 rounded-lg px-2 py-1.5">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <button onclick="toggleSaveProf('${ab.key}')" class="w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 transition ${isProf ? 'bg-jade-500 border-jade-300' : 'border-parchment-300/40 bg-transparent'}" title="切換豁免熟練">
-                  ${isProf ? '<span class="w-1.5 h-1.5 rounded-full bg-ink-950"></span>' : ''}
-                </button>
-                <span class="truncate text-parchment-200">${escapeHtml(ab.short.split(' ')[0])}</span>
-              </div>
-              <button onclick="rollCustomDice('1d20${totalStr}', '${escapeHtml(ab.short)} 豁免檢定')" class="font-bold text-gold-300 hover:text-jade-300 ml-1 shrink-0">
-                ${totalStr}
-              </button>
             </div>
           `;
         }).join('');

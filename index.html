@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261220-1426-card-fields';
+    window.DW_BUILD = '20261221-2359-fast-delete';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -5237,6 +5237,7 @@ if (!matchedClass) {
     let playLineEditor = null; // 編輯對白視窗 {id,speakerName,originalText,text}
     let playLineDelete = null; // 刪除對白確認 {id,speakerName,text}
     let playLineBusy = false;
+    let playPendingDeletes = {}; // 樂觀刪除待伺服器確認 {messageId: roomId}，poll 唔可以帶返已刪句
     let playBgDataCache = {}; // 'bgref:<hash>' -> 上傳背景 data URI（逐句背景用）
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
@@ -5806,22 +5807,41 @@ if (!matchedClass) {
       renderPlay(true);
     };
     window.confirmPlayLineDelete = async function() {
-      if (!playRoom || !playLineDelete || playLineBusy) return;
+      if (!playRoom || !playLineDelete) return;
       const roomId = playRoom.id;
       const messageId = playLineDelete.id;
-      playLineBusy = true;
-      renderPlay(true);
+      // 樂觀刪除（跟發送一樣即時）：撳確認即刻喺畫面移除，伺服器
+      // 背景確認；失敗先還原嗰句並提示，唔使等網絡來回先郁。
+      const idx = playMessages.findIndex(m => String(m.id) === String(messageId));
+      const snapshot = idx >= 0 ? {
+        message: playMessages[idx], idx,
+        displayIndex: playDisplayIndex, catchup: playCatchup,
+      } : null;
+      playLineDelete = null;
+      playPendingDeletes[String(messageId)] = roomId;
+      playApplyMessageDelete(messageId);
       try {
         await cloudApiRequest(
           '/api/dustworld/rooms/' + encodeURIComponent(roomId) +
           '/messages/' + encodeURIComponent(messageId),
           'DELETE', undefined, '刪除對白');
-        playLineBusy = false;
-        playLineDelete = null;
-        playApplyMessageDelete(messageId);
+        delete playPendingDeletes[String(messageId)];
       } catch (e) {
-        playLineBusy = false;
-        renderPlay(true);
+        delete playPendingDeletes[String(messageId)];
+        if (snapshot && playRoom && String(playRoom.id) === String(roomId) &&
+            !playMessages.some(m => String(m.id) === String(messageId))) {
+          playMessages.splice(Math.min(snapshot.idx, playMessages.length), 0, snapshot.message);
+          playDisplayIndex = Math.min(snapshot.displayIndex, playMessages.length - 1);
+          playCatchup = snapshot.catchup && playDisplayIndex < playMessages.length - 1;
+          playLastSnapshot = '';
+          playStateVersion++;
+          stopPlayTypewriter();
+          const cur = playDisplayedMessage();
+          playTypeKey = playMsgKey(cur);
+          playTypeShown = cur ? (cur.text || '').length : 0;
+          playTypeInitialized = true;
+          renderPlay(true);
+        }
         showToast(escapeHtml(e.message || String(e)));
       }
     };
@@ -5944,6 +5964,11 @@ if (!matchedClass) {
       const prevDisplayId = playDisplayedMessage() ? playDisplayedMessage().id : null;
       const wasCaughtUp = playProgressDecided && !playCatchup;
       playMessages = Array.isArray(body.messages) ? body.messages : [];
+      // 樂觀刪除未確認前，poll 回應可能仲有嗰句，唔好帶返出嚟
+      if (playRoom) {
+        playMessages = playMessages.filter(m =>
+          String(playPendingDeletes[String(m.id)] || '') !== String(playRoom.id));
+      }
       playApplyPending(); // optimistic sends survive a poll refresh
       if (!playProgressDecided) {
         // 入場決定（等新鮮數據先定）：未入過由第一句開始；離開過

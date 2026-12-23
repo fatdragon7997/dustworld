@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261223-1423-update-log';
+    window.DW_BUILD = '20261223-1843-resend-button';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -5344,6 +5344,22 @@ if (!matchedClass) {
       }
     };
 
+    window.resendPlayRoomPing = async function(btn) {
+      if (!playRoom || !playRoom.name) return;
+      if (!confirm('再發 Discord 提示俾「' + playRoom.name + '」房內玩家？')) return;
+      if (btn) btn.disabled = true;
+      try {
+        const body = await cloudApiRequest('/api/dustworld/notification-settings/room-ping', 'POST',
+          { roomName: playRoom.name }, '再發提示');
+        const names = (body.taggedPlayers || []).join('、');
+        showToast('提示已再發' + (names ? '，tag 咗 ' + names : ''));
+      } catch (err) {
+        showToast((err && err.message) || '再發失敗');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
     function mergeDwTechniquesIntoClasses() {
       try {
         if (typeof DW_LIBRARY === 'undefined') return;
@@ -6840,6 +6856,7 @@ if (!matchedClass) {
         '<span class="min-w-0 truncate font-calligraphy text-lg sm:text-xl leading-none tracking-wider text-gold-300">' + escapeHtml(playRoom.name || '') + '</span></span></div>' +
         '<div class="flex gap-2">' +
         (playMode === 'scene' ? '<button onclick="togglePlayHistory()" aria-label="對話歷史" title="對話歷史" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-parchment-300/35 bg-ink-900/80 px-2.5 text-parchment-100"><i class="fa-solid fa-clock-rotate-left"></i></button>' : '') +
+        (gm && playMode === 'scene' ? '<button onclick="resendPlayRoomPing(this)" aria-label="再發 Discord 提示" title="再發提示俾房內玩家" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-ink-900/80 px-3 text-sm font-bold text-gold-300"><i class="fa-solid fa-bell"></i>再發提示</button>' : '') +
         (gm && playMode === 'scene' ? '<button onclick="togglePlayEditor()" aria-label="編輯場景" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-jade-400/60 bg-jade-900/80 px-3 text-sm font-bold text-jade-300"><i class="fa-solid fa-pen"></i>編輯場景</button>' : '') +
         (playMode === 'scene'
           ? '<button onclick="setPlayMode(\'grid\')" aria-label="入戰鬥，切換至格仔地圖模式" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-gradient-to-r from-red-800 to-red-600 px-3 text-sm font-bold text-white shadow-lg"><i class="fa-solid fa-khanda"></i>入戰鬥</button>'

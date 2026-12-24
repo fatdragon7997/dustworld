@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261224-2004-continent-2048';
+    window.DW_BUILD = '20261224-2151-roster';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1057,6 +1057,22 @@
         </div>
       </div>
 
+      <!-- 角色庫搜尋＋分組展開／收起 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-56">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gold-400/70 text-sm"></i>
+          <input type="text" id="roster-search-input" autocomplete="off" placeholder="搜尋角色名或玩家名…"
+            oninput="setRosterSearch(this.value)"
+            class="w-full bg-ink-950 border border-gold-500/40 rounded-xl pl-9 pr-9 py-2 text-sm text-parchment-100 focus:outline-none focus:border-jade-400" />
+          <button type="button" id="roster-search-clear" onclick="clearRosterSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg text-parchment-300/70 hover:text-gold-300 text-xs transition" title="清除搜尋"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <span id="roster-search-count" class="text-xs text-jade-300"></span>
+        <span id="roster-group-controls" class="hidden items-center gap-2">
+          <button type="button" onclick="setAllRosterGroups(true)" class="px-3 py-2 rounded-xl bg-ink-900 border border-gold-500/30 text-parchment-200 hover:text-gold-300 text-xs font-semibold transition">全部展開</button>
+          <button type="button" onclick="setAllRosterGroups(false)" class="px-3 py-2 rounded-xl bg-ink-900 border border-gold-500/30 text-parchment-200 hover:text-gold-300 text-xs font-semibold transition">全部收起</button>
+        </span>
+      </div>
+
       <!-- 主持人玩家名單：按登入名字統計已建立角色嘅玩家 -->
       <div id="player-roster-panel" class="hidden dao-card rounded-2xl px-4 py-3.5 sm:px-5"></div>
 
@@ -1582,7 +1598,8 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
-    <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">龍川大陸圖改獨立圖檔，用返 2048 原圖</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖分頁第一層龍川大陸圖由嵌入 index 改為獨立圖檔 continent-map.js，解像度用返 2048 闊原圖，電腦大畫面睇國名地名清晰<br>地圖圖案、臥龍宗名位置、點名過場入宗門地圖全部不變<br>已上 dustworld 線上版（版本 20261224-2004-continent-2048）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">角色庫搜尋分組摺疊置頂、Discord ID 名單收起</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色庫頂部加搜尋框，輸入角色名或玩家名即時篩選，搜尋時有符合角色嘅組自動展開<br>主持人視角按玩家分組摺疊，每組一行玩家名加角色數，預設收起、自己嗰組預設展開，另有全部展開／收起<br>角色卡可撳圖釘置頂到最上面「置頂」組，狀態按玩家名存喺本機瀏覽器<br>NPC／測試卡入「其他」組，主持人亦可手動收去其他／移回玩家組<br>玩家名單 Discord 通知 ID 區預設收起，只顯示已填數量，撳展開先見輸入欄<br>已上 dustworld 線上版（版本 20261224-2151-roster）</p></article>
+<article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">龍川大陸圖改獨立圖檔，用返 2048 原圖</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖分頁第一層龍川大陸圖由嵌入 index 改為獨立圖檔 continent-map.js，解像度用返 2048 闊原圖，電腦大畫面睇國名地名清晰<br>地圖圖案、臥龍宗名位置、點名過場入宗門地圖全部不變<br>已上 dustworld 線上版（版本 20261224-2004-continent-2048）</p></article>
     <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">龍川大陸圖換高清版</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖分頁第一層龍川大陸圖由 1024 闊換成 1280 闊高清版，電腦大畫面睇唔再模糊，國名同地名清晰好多<br>地圖圖案、臥龍宗名位置、點名過場入宗門地圖全部不變，只換圖檔清晰度<br>已上 dustworld 線上版（版本 20261224-1932-continent-hd）</p></article>
     <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">紅蓮淨火經改智力主屬、傷害補屬性值平衡</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">《紅蓮淨火經》主要屬性由神識改為智力：命中 1d20＋智力加值＋炁加值，豁免 DC 8＋智力加值＋炁加值。<br>全部傷害、回復與臨時生命補入智力加值，骰數相應修細平衡（例如「火蓮綻放」2d6＋炁改 1d8＋智力＋炁、「紅蓮業火」3d8＋炁改 2d8＋智力＋炁、「淨世火蓮」4d6＋炁改 3d6＋智力＋炁）；招式等級、消耗與效果不變。</p></article>
     <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">鴉色噪月曲改回魅力主屬、寒鴉散亂飛加恐懼</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">《鴉色噪月曲》主要屬性由神識改回魅力：命中魅力加值＋炁加值，豁免 DC 8＋魅力加值＋炁加值，鏡像 AC 10＋魅力加值，「鴉目」次數等同魅力加值（最少 1 次）。<br>「寒鴉散亂飛」及其小成加恐懼：豁免失敗除心靈傷害外，並恐懼施展者直至其下回合開始，恐懼期間不能主動走近。「幻鴉噬心」原有恐懼不變；「鏡花水月」、「鴉鳴斷識」不加恐懼。</p></article>
@@ -2010,6 +2027,10 @@
     let isSheetEditing = false;
     let rosterFilterMode = 'all'; // 主持人(dragon)預設睇全部團員；非主持人喺 render 時強制只睇自己
     let rosterPlayerFilter = ''; // 主持人喺玩家名單點選某位玩家時，只顯示該玩家角色
+    let rosterSearchQuery = '';
+    let rosterGroupOpen = {}; // groupKey -> bool（未設定用預設：置頂／自己組展開，其他收起）
+    let rosterLastGroupKeys = [];
+    let discordListOpen = false; // 玩家名單 Discord ID 區預設收起
     // 角色同步 v2：雲端名冊是共享真相；本機 outbox 保存尚未獲雲端確認的建立／修改／刪除。
     // 每張卡獨立補推，單一操作卡住不會阻塞其他角色；舊版 syncMeta 會在載入時遷移成 outbox 救卡。
     let cloudRoster = [];
@@ -2818,6 +2839,55 @@
       renderRosterLibrary();
     };
 
+    // --- 角色庫整理：搜尋／分組摺疊／置頂／其他組 ---
+    function rosterPinStorageKey() { return 'dw_roster_pins_' + (currentPlayerName || '').trim().toLowerCase(); }
+    function getRosterPins() {
+      try { return new Set(JSON.parse(localStorage.getItem(rosterPinStorageKey()) || '[]')); } catch (e) { return new Set(); }
+    }
+    function rosterOtherStorageKey() { return 'dw_roster_other_' + (currentPlayerName || '').trim().toLowerCase(); }
+    function getRosterOtherOverrides() {
+      try { return JSON.parse(localStorage.getItem(rosterOtherStorageKey()) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function isRosterOtherChar(char) {
+      const overrides = getRosterOtherOverrides();
+      if (Object.prototype.hasOwnProperty.call(overrides, char.id)) return !!overrides[char.id];
+      return /npc|測試|test/i.test(String(char.name || ''));
+    }
+    window.setRosterSearch = function(value) { rosterSearchQuery = String(value || ''); renderRosterLibrary(); };
+    window.clearRosterSearch = function() {
+      rosterSearchQuery = '';
+      const input = document.getElementById('roster-search-input');
+      if (input) input.value = '';
+      renderRosterLibrary();
+    };
+    window.toggleRosterGroup = function(groupKey) {
+      const searching = !!rosterSearchQuery.trim();
+      const current = searching ? true : (Object.prototype.hasOwnProperty.call(rosterGroupOpen, groupKey)
+        ? rosterGroupOpen[groupKey]
+        : (groupKey === '__pinned' || groupKey === (currentPlayerName || '').trim().toLowerCase()));
+      rosterGroupOpen[groupKey] = !current;
+      renderRosterLibrary();
+    };
+    window.setAllRosterGroups = function(open) {
+      rosterLastGroupKeys.forEach(k => { rosterGroupOpen[k] = !!open; });
+      renderRosterLibrary();
+    };
+    window.toggleRosterPin = function(charId) {
+      const pins = getRosterPins();
+      if (pins.has(charId)) pins.delete(charId); else pins.add(charId);
+      try { localStorage.setItem(rosterPinStorageKey(), JSON.stringify([...pins])); } catch (e) {}
+      renderRosterLibrary();
+    };
+    window.toggleRosterOther = function(charId) {
+      const char = roster.find(c => c.id === charId);
+      if (!char) return;
+      const overrides = getRosterOtherOverrides();
+      overrides[charId] = !isRosterOtherChar(char);
+      try { localStorage.setItem(rosterOtherStorageKey(), JSON.stringify(overrides)); } catch (e) {}
+      renderRosterLibrary();
+    };
+    window.toggleDiscordIdList = function() { discordListOpen = !discordListOpen; renderRosterLibrary(); };
+
     // AC 公式（基本 10）：名冊顯示與角色卡共用同一邏輯。
     // 現有角色載入名冊時按公式重計，舊基本 12 自然變 10 起跳（-2 一次，唔係逐次扣減）。
     function computeAutoAc(char) {
@@ -2912,8 +2982,16 @@
               <div class="flex flex-wrap items-center gap-2">${playerChips}</div>
               ${rosterPlayerFilter ? '<button type="button" onclick="setRosterPlayerFilter(\'\')" class="text-xs text-jade-300 hover:text-jade-200 font-semibold transition">顯示全部</button>' : ''}
             </div>
-            <div class="mt-3 pt-3 border-t border-gold-500/20 space-y-2">
-              <div class="text-xs text-parchment-300/80"><i class="fa-solid fa-bell text-gold-400 mr-1.5"></i>Discord 通知 ID（有新對白會 tag 佢；玩家可以自己喺「通知設定」填，主持人亦可以喺度幫佢填）</div>
+            <div class="mt-3 pt-3 border-t border-gold-500/20">
+              <button type="button" onclick="toggleDiscordIdList()" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs text-parchment-300/80 hover:text-gold-300 transition" title="展開／收起 Discord 通知 ID">
+                <i class="fa-solid fa-bell text-gold-400"></i>
+                <span>Discord 通知 ID（有新對白會 tag 佢；玩家可以自己喺「通知設定」填，主持人亦可以喺度幫佢填）</span>
+                <span class="text-jade-300 font-semibold">已填 ${players.filter(pl => String(discordIdsByPlayer[pl.key] || '').trim()).length}／${players.length}</span>
+                <i class="fa-solid ${discordListOpen ? 'fa-chevron-up' : 'fa-chevron-down'} text-gold-400"></i>
+                <span class="font-semibold">${discordListOpen ? '收起' : '展開'}</span>
+              </button>
+            </div>
+            <div class="mt-3 space-y-2 ${discordListOpen ? '' : 'hidden'}">
               ${players.map(player => `
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-semibold text-parchment-100 min-w-20">${escapeHtml(player.name)}${player.key === currentPlayerKey ? '（我）' : ''}</span>
@@ -2939,7 +3017,7 @@
       }
       const showAll = isGm && rosterFilterMode === 'all';
       const selectedPlayerKey = isGm ? rosterPlayerFilter : '';
-      const listToShow = selectedPlayerKey
+      const baseList = selectedPlayerKey
         ? roster
             .filter(char => ((char.ownerPlayer || '').trim() || '未知').toLowerCase() === selectedPlayerKey)
             .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant'))
@@ -2950,30 +3028,53 @@
               return mineFirst(oa) - mineFirst(ob) || oa.localeCompare(ob, 'zh-Hant') || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
             })
           : myChars;
+      const query = rosterSearchQuery.trim().toLowerCase();
+      const listToShow = query
+        ? baseList.filter(char => String(char.name || '').toLowerCase().includes(query)
+            || String(char.ownerPlayer || '').trim().toLowerCase().includes(query))
+        : baseList;
+      const searchCountEl = document.getElementById('roster-search-count');
+      if (searchCountEl) searchCountEl.textContent = query ? `找到 ${listToShow.length} 位` : '';
+      const searchClearEl = document.getElementById('roster-search-clear');
+      if (searchClearEl) searchClearEl.classList.toggle('hidden', !query);
+      const grouped = showAll && !selectedPlayerKey;
+      const groupControlsEl = document.getElementById('roster-group-controls');
+      if (groupControlsEl) {
+        groupControlsEl.classList.toggle('hidden', !grouped);
+        groupControlsEl.classList.toggle('flex', grouped);
+      }
       const emptyEl = document.getElementById('empty-roster-state');
       const gridEl = document.getElementById('roster-grid-container');
 
       if (listToShow.length === 0) {
-        emptyEl.classList.remove('hidden');
-        gridEl.classList.add('hidden');
+        if (query) {
+          emptyEl.classList.add('hidden');
+          gridEl.classList.remove('hidden');
+          gridEl.innerHTML = `<div class="md:col-span-2 dao-card rounded-2xl p-8 text-center space-y-3">
+            <p class="text-sm text-parchment-200/85">搵唔到符合「${escapeHtml(rosterSearchQuery.trim())}」嘅角色。</p>
+            <button type="button" onclick="clearRosterSearch()" class="px-4 py-2 rounded-xl bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold transition">清除搜尋</button>
+          </div>`;
+        } else {
+          emptyEl.classList.remove('hidden');
+          gridEl.classList.add('hidden');
+        }
+        rosterLastGroupKeys = [];
         return;
       }
 
       emptyEl.classList.add('hidden');
       gridEl.classList.remove('hidden');
 
-      let lastOwnerGroup = null;
-      gridEl.innerHTML = listToShow.map(char => {
-        const ownerGroup = (char.ownerPlayer || '未知').trim() || '未知';
-        const groupHeader = (showAll && !selectedPlayerKey && ownerGroup !== lastOwnerGroup)
-          ? `<div class="md:col-span-2 flex items-center gap-2 pt-2"><span class="text-sm font-bold text-gold-300"><i class="fa-solid fa-user mr-1.5"></i>${escapeHtml(ownerGroup)}${ownerGroup.toLowerCase() === (currentPlayerName || '').trim().toLowerCase() ? '（我）' : ''}</span><span class="flex-1 border-t border-gold-500/25"></span></div>`
-          : '';
-        lastOwnerGroup = ownerGroup;
+      const pins = getRosterPins();
+      const cardHtml = (char) => {
         const realm = getRealmInfo(char.level);
         const qiText = realm.qiBonus !== null ? `+${realm.qiBonus}` : '無';
         const ownerTag = isGm ? `<span class="px-2 py-0.5 rounded bg-ink-950 border border-gold-500/30 text-gold-300 text-[11px]"><i class="fa-solid fa-user mr-1"></i>${escapeHtml(char.ownerPlayer || '未知')}</span>` : '';
-
-        return groupHeader + `
+        const pinned = pins.has(char.id);
+        const otherBtn = grouped
+          ? `<button onclick="event.stopPropagation(); toggleRosterOther('${char.id}')" class="w-7 h-7 rounded-lg bg-ink-950/80 hover:bg-ink-800 text-parchment-300/60 hover:text-gold-300 text-xs transition" title="${isRosterOtherChar(char) ? '移回玩家組' : '收去其他'}"><i class="fa-solid ${isRosterOtherChar(char) ? 'fa-rotate-left' : 'fa-box-archive'}"></i></button>`
+          : '';
+        return `
           <div onclick="openCharacterSheet('${char.id}')" class="dao-card rounded-2xl p-5 cursor-pointer hover:border-jade-400/70 transition group flex items-center gap-4">
             <img src="${escapeHtml(char.avatar || '')}" alt="${escapeHtml(char.name)}" class="w-20 h-20 rounded-xl object-cover border border-gold-500/40 shrink-0 bg-ink-950" onerror="this.src='https://placehold.co/160x160/121519/e6be5a?text=道'" />
             <div class="flex-1 min-w-0 space-y-1.5">
@@ -2981,6 +3082,8 @@
                 <h3 class="text-xl font-bold text-gold-300 group-hover:text-jade-300 truncate">${escapeHtml(char.name)}</h3>
                 <div class="flex items-center gap-1.5 shrink-0">
                   ${ownerTag}
+                  <button onclick="event.stopPropagation(); toggleRosterPin('${char.id}')" class="w-7 h-7 rounded-lg bg-ink-950/80 hover:bg-ink-800 ${pinned ? 'text-gold-400' : 'text-parchment-300/60 hover:text-gold-300'} text-xs transition" title="${pinned ? '取消置頂' : '置頂'}"><i class="fa-solid fa-thumbtack"></i></button>
+                  ${otherBtn}
                   <button onclick="event.stopPropagation(); deleteCharacterFromRoster('${char.id}')" class="w-7 h-7 rounded-lg bg-ink-950/80 hover:bg-cinnabar-600 text-parchment-300/60 hover:text-white text-xs transition" title="刪除此角色">
                     <i class="fa-solid fa-trash"></i>
                   </button>
@@ -2999,6 +3102,45 @@
             </div>
           </div>
         `;
+      };
+
+      const myKey = (currentPlayerName || '').trim().toLowerCase();
+      const groups = [];
+      const pinnedChars = listToShow.filter(c => pins.has(c.id));
+      const rest = listToShow.filter(c => !pins.has(c.id));
+      if (pinnedChars.length) groups.push({ key: '__pinned', label: '置頂', icon: 'fa-thumbtack', chars: pinnedChars });
+      if (grouped) {
+        const byOwner = new Map();
+        const otherChars = [];
+        rest.forEach(char => {
+          if (isRosterOtherChar(char)) { otherChars.push(char); return; }
+          const owner = (char.ownerPlayer || '未知').trim() || '未知';
+          const key = owner.toLowerCase();
+          if (!byOwner.has(key)) byOwner.set(key, { key, label: owner, icon: 'fa-user', chars: [] });
+          byOwner.get(key).chars.push(char);
+        });
+        const ownerGroups = [...byOwner.values()].sort((a, b) =>
+          (a.key === myKey ? 0 : 1) - (b.key === myKey ? 0 : 1) || a.label.localeCompare(b.label, 'zh-Hant'));
+        groups.push(...ownerGroups);
+        if (otherChars.length) groups.push({ key: '__other', label: '其他', icon: 'fa-box-archive', chars: otherChars });
+      } else if (rest.length) {
+        groups.push({ key: '__plain', label: '', icon: '', chars: rest });
+      }
+      rosterLastGroupKeys = groups.filter(g => g.key !== '__plain').map(g => g.key);
+
+      gridEl.innerHTML = groups.map(group => {
+        if (group.key === '__plain') return group.chars.map(cardHtml).join('');
+        const open = query ? true : (Object.prototype.hasOwnProperty.call(rosterGroupOpen, group.key)
+          ? rosterGroupOpen[group.key]
+          : (group.key === '__pinned' || group.key === myKey));
+        const mineLabel = group.key === myKey ? '（我）' : '';
+        const header = `<button type="button" data-group-key="${escapeHtml(group.key)}" onclick="toggleRosterGroup(this.dataset.groupKey)" class="md:col-span-2 flex items-center gap-2 pt-2 text-left" title="展開／收起">
+            <span class="text-sm font-bold text-gold-300"><i class="fa-solid ${group.icon} mr-1.5"></i>${escapeHtml(group.label)}${mineLabel}</span>
+            <span class="text-xs text-parchment-300/70">${group.chars.length} 張角色</span>
+            <i class="fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} text-gold-400 text-xs"></i>
+            <span class="flex-1 border-t border-gold-500/25"></span>
+          </button>`;
+        return header + (open ? group.chars.map(cardHtml).join('') : '');
       }).join('');
     }
 

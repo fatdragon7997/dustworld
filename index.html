@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261225-1300-bold';
+    window.DW_BUILD = '20261225-1641-scene-merge';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1598,6 +1598,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景合併</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">主持人可將兩個場景合併：新開合併場景，兩邊成員一齊入去之後一齊講，背景可揀用邊邊<br>原本兩間房保留，合併期間唯讀並收喺「已合併場景」摺疊區，舊對白留喺原房；玩家只睇到合併後對白<br>解除合併後原本兩間房恢復發言，合併場景保留並隱藏，主持人可睇返舊對白或再顯示<br>已上 dustworld 線上版（版本 20261225-1641-scene-merge）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景對白支援粗體字</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">場景對白輸入 **文字** 即顯示粗體，對白框與對話歷史同步，打字效果不閃星號<br>發言輸入框與編輯對白視窗加「B」粗體掣，選取文字一撳包上 **，亦支援 Ctrl／Cmd＋B<br>場景列表最新對白預覽顯示純文字；舊對白不受影響<br>已上 dustworld 線上版（版本 20261225-1300-bold）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">司馬飈修為改結丹後期</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">司馬飈修為由結丹中期（Lv11）改為結丹後期（Lv12），人物分頁簡介與描述同步寫明<br>晴國罪修為不變，仍為結丹中期<br>已上 dustworld 線上版（版本 20261225-1241-sima-realm）</p></article>
 <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">角色庫搜尋分組摺疊置頂、Discord ID 名單收起</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色庫頂部加搜尋框，輸入角色名或玩家名即時篩選，搜尋時有符合角色嘅組自動展開<br>主持人視角按玩家分組摺疊，每組一行玩家名加角色數，預設收起、自己嗰組預設展開，另有全部展開／收起<br>角色卡可撳圖釘置頂到最上面「置頂」組，狀態按玩家名存喺本機瀏覽器<br>NPC／測試卡入「其他」組，主持人亦可手動收去其他／移回玩家組<br>玩家名單 Discord 通知 ID 區預設收起，只顯示已填數量，撳展開先見輸入欄<br>已上 dustworld 線上版（版本 20261224-2151-roster）</p></article>
@@ -5625,6 +5626,9 @@ if (!matchedClass) {
     let playCharDirectoryLoading = false;
     let playCharDirectoryError = '';
     let playCreateOpen = false;
+    let playMergeOpen = false;
+    let playMergedSectionOpen = false;
+    let playHiddenSectionOpen = false;
     let playMembersEditId = null;
     let playSpeakerValue = '';
     let playNpcName = '';
@@ -5661,6 +5665,36 @@ if (!matchedClass) {
     let playBgDataCache = {}; // 'bgref:<hash>' -> 上傳背景 data URI（逐句背景用）
 
     function playMsgKey(m) { return m ? String(m.id) + '|' + (m.text || '') : ''; }
+    // 場景合併狀態（伺服器 mergeState）：來源房唯讀收起、合併房主列表、
+    // 解除後合併房隱藏存檔。
+    function playMergeState(room) {
+      const m = room && room.mergeState;
+      return m && typeof m === 'object' ? m : null;
+    }
+    function playIsMergedSource(room) {
+      const m = playMergeState(room);
+      return !!(m && m.kind === 'source' && m.mergedIntoId);
+    }
+    function playIsMergedRoom(room) {
+      const m = playMergeState(room);
+      return !!(m && m.kind === 'merged');
+    }
+    function playIsActiveMerged(room) {
+      const m = playMergeState(room);
+      return !!(m && m.kind === 'merged' && m.active);
+    }
+    function playIsHiddenMerged(room) {
+      const m = playMergeState(room);
+      return !!(m && m.kind === 'merged' && m.hidden);
+    }
+    function playRoomReadOnly(room) {
+      const m = playMergeState(room);
+      if (!m) return false;
+      return m.kind === 'source' || (m.kind === 'merged' && !m.active);
+    }
+    function playMergeableRooms() {
+      return playRooms.filter(r => !playMergeState(r));
+    }
     function playIsDiceMsg(m) {
       return !!m && (/^擲骰/.test(m.speakerName || '') || /^擲骰・/.test(m.text || '') || /^擲\s*d\d+/.test(m.text || ''));
     }
@@ -5668,6 +5702,7 @@ if (!matchedClass) {
     // 打出嚟嗰啲；canEdit 由伺服器計，伺服器亦會再核對。
     function playCanEditMsg(m) {
       if (!m || m.pending) return false;
+      if (playRoom && playRoomReadOnly(playRoom)) return false;
       if (typeof m.canEdit === 'boolean') return m.canEdit;
       if (isGMUser()) return true;
       const me = (currentPlayerName || '').trim().toLowerCase();
@@ -6688,6 +6723,65 @@ if (!matchedClass) {
         loadPlayRooms();
       } catch (e) { showToast(escapeHtml(e.message || String(e))); }
     };
+    window.togglePlayMerge = function() {
+      playMergeOpen = !playMergeOpen;
+      if (playMergeOpen) {
+        const rooms = playMergeableRooms();
+        window.__playMergeA = rooms[0] ? String(rooms[0].id) : '';
+        window.__playMergeB = rooms[1] ? String(rooms[1].id) : '';
+        window.__playMergeBg = window.__playMergeA;
+        window.__playMergeName = '';
+      }
+      renderPlay();
+    };
+    window.playMergePick = function(which, value) {
+      if (which === 'a') { window.__playMergeA = value; window.__playMergeBg = value; }
+      if (which === 'b') window.__playMergeB = value;
+      if (which === 'bg') window.__playMergeBg = value;
+      renderPlay();
+    };
+    window.submitPlayMerge = async function() {
+      const roomIdA = window.__playMergeA || '';
+      const roomIdB = window.__playMergeB || '';
+      if (!roomIdA || !roomIdB || roomIdA === roomIdB) {
+        showToast('請揀兩個唔同嘅場景合併。'); return;
+      }
+      const nameEl = document.getElementById('play-merge-name');
+      const name = nameEl ? nameEl.value.trim() : '';
+      try {
+        const body = await cloudApiRequest('/api/dustworld/rooms/merge', 'POST',
+          { roomIdA, roomIdB, name, backgroundRoomId: window.__playMergeBg || roomIdA },
+          '合併場景');
+        playMergeOpen = false;
+        showToast('場景已合併。');
+        await loadPlayRooms();
+        if (body.room && body.room.id) enterPlayRoom(body.room.id);
+      } catch (e) { showToast(escapeHtml(e.message || String(e))); }
+    };
+    window.unmergePlayRoom = async function(roomId) {
+      const room = playRooms.find(r => String(r.id) === String(roomId))
+        || (playRoom && String(playRoom.id) === String(roomId) ? playRoom : null);
+      if (!confirm('解除合併「' + (room ? room.name : '') + '」？原本兩間房會恢復發言，合併場景會保留並隱藏。')) return;
+      try {
+        await cloudApiRequest('/api/dustworld/rooms/merge-action', 'POST',
+          { action: 'unmerge', roomId }, '解除合併');
+        showToast('已解除合併，原本兩間房恢復顯示。');
+        if (playRoom) leavePlayRoom(); else loadPlayRooms();
+      } catch (e) { showToast(escapeHtml(e.message || String(e))); }
+    };
+    window.togglePlayMergedHidden = async function(roomId, hide) {
+      try {
+        await cloudApiRequest('/api/dustworld/rooms/merge-action', 'POST',
+          { action: hide ? 'hide' : 'show', roomId }, hide ? '隱藏合併場景' : '再顯示合併場景');
+        loadPlayRooms();
+      } catch (e) { showToast(escapeHtml(e.message || String(e))); }
+    };
+    window.togglePlayMergedSection = function() {
+      playMergedSectionOpen = !playMergedSectionOpen; renderPlay();
+    };
+    window.togglePlayHiddenSection = function() {
+      playHiddenSectionOpen = !playHiddenSectionOpen; renderPlay();
+    };
     // Optimistic send: the message appears and the input clears immediately;
     // the stored message (POST response or socket broadcast, whichever lands
     // first) replaces the optimistic copy by id/text match, never duplicates.
@@ -6746,6 +6840,9 @@ if (!matchedClass) {
     window.addEventListener('resize', () => autoGrowPlayInput());
     window.sendPlayMessage = async function() {
       if (!playRoom) return;
+      if (playRoomReadOnly(playRoom)) {
+        showToast('呢個場景只可查看舊對白，唔可以發言。'); return;
+      }
       const input = document.getElementById('play-input');
       const text = input ? input.value.trim() : '';
       if (!text) return;
@@ -6761,6 +6858,9 @@ if (!matchedClass) {
       }
     };
     window.playDice = async function(sides) {
+      if (playRoom && playRoomReadOnly(playRoom)) {
+        showToast('呢個場景只可查看舊對白，唔可以擲骰。'); return;
+      }
       const r = rollDiceExpression('1d' + sides);
       const text = '擲 d' + sides + '：' + r.total;
       const speaker = playRoom ? playCurrentSpeaker(playRoom) : null;
@@ -6853,6 +6953,16 @@ if (!matchedClass) {
       window.addEventListener('pointerup', up);
     };
     function playSpeakerBarHtml() {
+      if (playRoom && playRoomReadOnly(playRoom) && !(playCatchup && playMessages.length)) {
+        const m = playMergeState(playRoom) || {};
+        if (m.kind === 'source') {
+          return '<div class="flex flex-wrap items-center gap-2" role="status">' +
+            '<span class="text-sm text-parchment-200">呢個場景已合併至「' +
+            escapeHtml(m.mergedIntoName || '合併場景') + '」，只可查看舊對白。</span>' +
+            '<button onclick="enterPlayRoom(\'' + escapeHtml(m.mergedIntoId) + '\')" class="px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">入合併場景</button></div>';
+        }
+        return '<div class="text-sm text-parchment-200" role="status">呢個合併場景已解除合併，只可查看舊對白。</div>';
+      }
       if (playCatchup && playMessages.length) {
         const cur = playDisplayedMessage();
         const typing = playTypeTimer && cur && playTypeShown < playPlainText(cur.text || '').length;
@@ -7003,7 +7113,8 @@ if (!matchedClass) {
           '<p class="text-xs sm:text-sm text-parchment-300/75 mt-2">' +
           (gm ? '你建立或已被加入的場景。撳入場景開始跑團；每個場景的背景、企位角色與對白各自獨立，有新對白會自動更新並標示。'
               : '你已被加入的場景。撳入場景，以自己角色發言；有新對白嘅場景會標「新對白」。') + '</p></div>' +
-          (gm ? '<button onclick="togglePlayCreate()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm shadow shrink-0"><i class="fa-solid fa-plus mr-1"></i>建立場景</button>' : '') +
+          (gm ? '<span class="flex gap-2 shrink-0"><button onclick="togglePlayMerge()" class="px-4 py-2 rounded-xl bg-ink-800 border border-jade-400/60 text-jade-300 font-bold text-sm shadow"><i class="fa-solid fa-code-merge mr-1"></i>合併場景</button>' +
+            '<button onclick="togglePlayCreate()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-ink-950 font-bold text-sm shadow"><i class="fa-solid fa-plus mr-1"></i>建立場景</button></span>' : '') +
           '</div>';
         if (gm && playCreateOpen) {
           h += '<div class="dao-card rounded-2xl p-4 space-y-3"><div class="font-bold text-gold-300">建立場景</div>' +
@@ -7013,6 +7124,32 @@ if (!matchedClass) {
             playMemberCheckRowsHtml('play-create-member', playCheckedIds('play-create-member')) + '</div>' +
             '<div class="flex justify-end gap-2"><button onclick="togglePlayCreate()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
             '<button onclick="createPlayRoom()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">建立並進入</button></div></div>';
+        }
+        if (gm && playMergeOpen) {
+          const mergeable = playMergeableRooms();
+          const roomOptions = (selected) => mergeable.map(r =>
+            '<option value="' + escapeHtml(r.id) + '"' +
+            (String(r.id) === String(selected) ? ' selected' : '') + '>' +
+            escapeHtml(r.name || '未命名場景') + '</option>').join('');
+          const roomA = mergeable.find(r => String(r.id) === String(window.__playMergeA));
+          const roomB = mergeable.find(r => String(r.id) === String(window.__playMergeB));
+          const defaultName = roomA && roomB
+            ? ((roomA.name || '') + '＋' + (roomB.name || '')) : '';
+          h += '<div class="dao-card rounded-2xl p-4 space-y-3"><div class="font-bold text-gold-300">合併場景</div>' +
+            '<p class="text-xs text-parchment-300/75">兩個人走埋一齊嗰陣用：新開一間合併場景，兩邊成員一齊入去之後一齊講；原本兩間房保留，合併期間唯讀收起，舊對白留喺原房。解除合併後原房恢復，合併場景保留並隱藏。</p>' +
+            (mergeable.length < 2
+              ? '<div class="text-sm text-parchment-300/80">至少要有兩個未合併嘅場景先合併到。</div>'
+              : '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<label class="block text-sm">場景一<select onchange="playMergePick(\'a\', this.value)" class="mt-1 w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100">' + roomOptions(window.__playMergeA) + '</select></label>' +
+                '<label class="block text-sm">場景二<select onchange="playMergePick(\'b\', this.value)" class="mt-1 w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100">' + roomOptions(window.__playMergeB) + '</select></label></div>' +
+                '<label class="block text-sm">合併場景名稱<input id="play-merge-name" value="' + escapeHtml(window.__playMergeName || defaultName) + '" oninput="window.__playMergeName=this.value" class="mt-1 w-full bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100" /></label>' +
+                '<div class="text-sm"><span class="font-bold text-jade-300">背景用邊邊</span>' +
+                '<label class="ml-3"><input type="radio" name="play-merge-bg" ' + (String(window.__playMergeBg) === String(window.__playMergeA) ? 'checked ' : '') + 'onchange="playMergePick(\'bg\', \'' + escapeHtml(window.__playMergeA || '') + '\')" /> 場景一</label>' +
+                '<label class="ml-3"><input type="radio" name="play-merge-bg" ' + (String(window.__playMergeBg) === String(window.__playMergeB) ? 'checked ' : '') + 'onchange="playMergePick(\'bg\', \'' + escapeHtml(window.__playMergeB || '') + '\')" /> 場景二</label></div>') +
+            '<div class="flex justify-end gap-2"><button onclick="togglePlayMerge()" class="px-4 py-2 rounded-lg bg-ink-800 text-parchment-200 text-sm font-bold">取消</button>' +
+            (mergeable.length >= 2
+              ? '<button onclick="submitPlayMerge()" class="px-5 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white font-bold text-sm">合併並進入</button>' : '') +
+            '</div></div>';
         }
         if (playEnteringRoomId) {
           h += '<div class="dao-card rounded-2xl p-4 text-center text-parchment-300/85" role="status">載入場景中…</div>';
@@ -7033,15 +7170,17 @@ if (!matchedClass) {
             '</div>';
         }
         if (playError && playRooms.length) h += '<div class="dao-card rounded-2xl p-3 text-sm text-red-300">' + escapeHtml(playError) + ' <button onclick="loadPlayRooms()" class="ml-2 px-3 py-1 rounded bg-ink-800 text-gold-300 font-bold">重新載入</button></div>';
-        h += '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + playRooms.map(room => {
+        h += '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + playRooms.filter(room => !playIsMergedSource(room) && !playIsHiddenMerged(room)).map(room => {
           const members = playMemberList(room);
           let card = '<div class="dao-card rounded-2xl p-4 relative">' +
-            (gm ? '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold z-10">✎ 管理</button>' : '') +
+            (gm && !playRoomReadOnly(room) ? '<button onclick="togglePlayManage(\'' + escapeHtml(room.id) + '\')" title="改名／成員" class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold z-10">✎ 管理</button>' : '') +
             '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" ' + (playEnteringRoomId ? 'disabled ' : '') + 'aria-label="進入場景：' + escapeHtml(room.name || '') + '" class="block w-full text-left space-y-2 rounded-xl hover:bg-white/5 -m-1 p-1' + (playEnteringRoomId ? ' opacity-60' : '') + '">' +
             '<span class="flex items-center gap-2 pr-16"><span class="font-serif text-xl font-bold text-parchment-100 truncate">' + escapeHtml(room.name || '未命名場景') + '</span>' +
             (gm ? '<span class="shrink-0 text-[11px] font-bold text-white px-1.5 py-0.5 rounded" style="background:#c0392b">我建立</span>'
                 : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') +
-            (playRoomHasNewLine(room) ? '<span class="shrink-0 text-[11px] font-black text-white px-1.5 py-0.5 rounded" style="background:#c83e37">新對白</span>' : '') + '</span>' +
+            (playRoomHasNewLine(room) ? '<span class="shrink-0 text-[11px] font-black text-white px-1.5 py-0.5 rounded" style="background:#c83e37">新對白</span>' : '') +
+            (playIsActiveMerged(room) ? '<span class="shrink-0 text-[11px] font-bold text-jade-300 px-1.5 py-0.5 rounded border border-jade-400/60">合併場景</span>' : '') +
+            (playIsMergedRoom(room) && !playIsActiveMerged(room) ? '<span class="shrink-0 text-[11px] font-bold text-parchment-300 px-1.5 py-0.5 rounded border border-parchment-300/40">已解除合併</span>' : '') + '</span>' +
             '<span class="flex items-center gap-1.5 text-sm text-parchment-200/90 min-w-0">' +
               '<i class="fa-solid fa-users text-gold-400" style="font-size:15px"></i><span class="whitespace-nowrap">' + members.length + ' 位成員</span>' +
               playMemberAvatarsHtml(members) +
@@ -7051,6 +7190,12 @@ if (!matchedClass) {
             '<span class="flex items-center justify-between text-xs"><span class="text-parchment-300/60">更新於 ' + escapeHtml(playTimeText(room.updatedAt)) + '</span>' +
             '<span class="text-gold-300 font-semibold">進入 <i class="fa-solid fa-chevron-right" style="font-size:11px"></i></span></span>' +
             '</button>';
+          if (gm && playIsActiveMerged(room)) {
+            card += '<div class="mt-2 flex justify-end"><button onclick="unmergePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">解除合併</button></div>';
+          }
+          if (gm && playIsMergedRoom(room) && !playIsActiveMerged(room) && !playIsHiddenMerged(room)) {
+            card += '<div class="mt-2 flex justify-end"><button onclick="togglePlayMergedHidden(\'' + escapeHtml(room.id) + '\', true)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-parchment-300/40 text-parchment-200 text-xs font-bold">隱藏</button></div>';
+          }
           if (gm && String(playManageOpenId) === String(room.id)) {
             const memberIds = (room.memberCharacterIds || members.map(m => m.id)).map(String);
             card += '<div class="mt-3 pt-3 space-y-3 border-t border-gold-500/20"><div class="font-bold text-gold-300 text-sm">管理場景：' + escapeHtml(room.name || '') + '</div>' +
@@ -7064,6 +7209,45 @@ if (!matchedClass) {
           }
           return card + '</div>';
         }).join('') + '</div>';
+        const mergedSourceRooms = playRooms.filter(room => playIsMergedSource(room));
+        if (mergedSourceRooms.length) {
+          h += '<div class="dao-card rounded-2xl p-3">' +
+            '<button onclick="togglePlayMergedSection()" aria-expanded="' + (playMergedSectionOpen ? 'true' : 'false') + '" class="w-full flex items-center justify-between text-left font-bold text-gold-300 text-sm">' +
+            '<span>已合併場景（' + mergedSourceRooms.length + '）</span>' +
+            '<i class="fa-solid fa-chevron-' + (playMergedSectionOpen ? 'up' : 'down') + '"></i></button>';
+          if (playMergedSectionOpen) {
+            h += '<div class="mt-3 space-y-2">' + mergedSourceRooms.map(room => {
+              const m = playMergeState(room) || {};
+              return '<div class="flex flex-wrap items-center gap-2 rounded-xl border border-gold-500/20 px-3 py-2">' +
+                '<span class="font-bold text-parchment-100">' + escapeHtml(room.name || '未命名場景') + '</span>' +
+                '<span class="text-xs text-parchment-300/75">已合併至「' + escapeHtml(m.mergedIntoName || '合併場景') + '」・唯讀</span>' +
+                '<span class="ml-auto flex gap-2">' +
+                '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1.5 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold">查看舊對白</button>' +
+                '<button onclick="enterPlayRoom(\'' + escapeHtml(m.mergedIntoId || '') + '\')" class="px-3 py-1.5 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-xs font-bold">入合併場景</button>' +
+                (gm ? '<button onclick="unmergePlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">解除合併</button>' : '') +
+                '</span></div>';
+            }).join('') + '</div>';
+          }
+          h += '</div>';
+        }
+        const hiddenMergedRooms = gm ? playRooms.filter(room => playIsHiddenMerged(room)) : [];
+        if (hiddenMergedRooms.length) {
+          h += '<div class="dao-card rounded-2xl p-3">' +
+            '<button onclick="togglePlayHiddenSection()" aria-expanded="' + (playHiddenSectionOpen ? 'true' : 'false') + '" class="w-full flex items-center justify-between text-left font-bold text-parchment-300 text-sm">' +
+            '<span>已隱藏合併場景（' + hiddenMergedRooms.length + '）</span>' +
+            '<i class="fa-solid fa-chevron-' + (playHiddenSectionOpen ? 'up' : 'down') + '"></i></button>';
+          if (playHiddenSectionOpen) {
+            h += '<div class="mt-3 space-y-2">' + hiddenMergedRooms.map(room =>
+              '<div class="flex flex-wrap items-center gap-2 rounded-xl border border-parchment-300/20 px-3 py-2">' +
+              '<span class="font-bold text-parchment-100">' + escapeHtml(room.name || '未命名場景') + '</span>' +
+              '<span class="text-xs text-parchment-300/75">已解除合併・隱藏中</span>' +
+              '<span class="ml-auto flex gap-2">' +
+              '<button onclick="enterPlayRoom(\'' + escapeHtml(room.id) + '\')" class="px-3 py-1.5 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold">查看舊對白</button>' +
+              '<button onclick="togglePlayMergedHidden(\'' + escapeHtml(room.id) + '\', false)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 text-xs font-bold">再顯示</button>' +
+              '</span></div>').join('') + '</div>';
+          }
+          h += '</div>';
+        }
         root.innerHTML = h;
         return;
       }
@@ -7077,8 +7261,9 @@ if (!matchedClass) {
         '<span class="min-w-0 truncate font-calligraphy text-lg sm:text-xl leading-none tracking-wider text-gold-300">' + escapeHtml(playRoom.name || '') + '</span></span></div>' +
         '<div class="flex gap-2">' +
         (playMode === 'scene' ? '<button onclick="togglePlayHistory()" aria-label="對話歷史" title="對話歷史" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-parchment-300/35 bg-ink-900/80 px-2.5 text-parchment-100"><i class="fa-solid fa-clock-rotate-left"></i></button>' : '') +
-        (gm && playMode === 'scene' ? '<button onclick="resendPlayRoomPing(this)" aria-label="再發 Discord 提示" title="再發提示俾房內玩家" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-ink-900/80 px-3 text-sm font-bold text-gold-300"><i class="fa-solid fa-bell"></i>再發提示</button>' : '') +
-        (gm && playMode === 'scene' ? '<button onclick="togglePlayEditor()" aria-label="編輯場景" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-jade-400/60 bg-jade-900/80 px-3 text-sm font-bold text-jade-300"><i class="fa-solid fa-pen"></i>編輯場景</button>' : '') +
+        (gm && playMode === 'scene' && !playRoomReadOnly(playRoom) ? '<button onclick="resendPlayRoomPing(this)" aria-label="再發 Discord 提示" title="再發提示俾房內玩家" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-ink-900/80 px-3 text-sm font-bold text-gold-300"><i class="fa-solid fa-bell"></i>再發提示</button>' : '') +
+        (gm && playMode === 'scene' && !playRoomReadOnly(playRoom) ? '<button onclick="togglePlayEditor()" aria-label="編輯場景" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-jade-400/60 bg-jade-900/80 px-3 text-sm font-bold text-jade-300"><i class="fa-solid fa-pen"></i>編輯場景</button>' : '') +
+        (gm && (playIsActiveMerged(playRoom) || playIsMergedSource(playRoom)) ? '<button onclick="unmergePlayRoom(\'' + escapeHtml(playRoom.id) + '\')" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-gold-500/60 bg-ink-900/80 px-3 text-sm font-bold text-gold-300">解除合併</button>' : '') +
         (playMode === 'scene'
           ? '<button onclick="setPlayMode(\'grid\')" aria-label="入戰鬥，切換至格仔地圖模式" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-gradient-to-r from-red-800 to-red-600 px-3 text-sm font-bold text-white shadow-lg"><i class="fa-solid fa-khanda"></i>入戰鬥</button>'
           : '<button onclick="setPlayMode(\'scene\')" aria-label="返回場景模式" class="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-ink-800 px-3 text-sm font-bold text-parchment-100"><i class="fa-solid fa-image"></i>場景模式</button>') +
@@ -7301,8 +7486,8 @@ if (!matchedClass) {
         h += '<div class="grid grid-cols-1 lg:grid-cols-[380px,1fr] gap-4 items-start">' +
           '<div class="dao-card rounded-2xl p-3 space-y-3"><div class="max-h-[46dvh] overflow-y-auto pr-1" id="play-grid-chat">' + playMessagesHtml() + '</div>' +
           playSpeakerBarHtml() +
-          '<div class="flex gap-2"><button onclick="playDice(20)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/40 text-gold-300 text-xs font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>d20</button>' +
-          '<button onclick="playDice(6)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/40 text-gold-300 text-xs font-bold"><i class="fa-solid fa-dice-six mr-1"></i>d6</button></div></div>' +
+          (playRoomReadOnly(playRoom) ? '' : '<div class="flex gap-2"><button onclick="playDice(20)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/40 text-gold-300 text-xs font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>d20</button>' +
+          '<button onclick="playDice(6)" class="px-3 py-1.5 rounded-lg bg-ink-800 border border-gold-500/40 text-gold-300 text-xs font-bold"><i class="fa-solid fa-dice-six mr-1"></i>d6</button></div>') + '</div>' +
           '<div class="hidden lg:block dao-card rounded-2xl p-3 space-y-2"><div class="flex items-center justify-between"><span class="font-bold text-gold-300 text-sm">格仔地圖 14×10（拖動 token）</span>' +
           '<button onclick="resetPlayTokens()" class="px-3 py-1 rounded-lg bg-ink-800 text-parchment-200 text-xs font-bold">重置</button></div>' +
           '<div id="play-grid-board" class="play-grid-board">';

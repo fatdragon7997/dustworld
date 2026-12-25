@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261225-1241-sima-realm';
+    window.DW_BUILD = '20261225-1300-bold';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1598,6 +1598,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景對白支援粗體字</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">場景對白輸入 **文字** 即顯示粗體，對白框與對話歷史同步，打字效果不閃星號<br>發言輸入框與編輯對白視窗加「B」粗體掣，選取文字一撳包上 **，亦支援 Ctrl／Cmd＋B<br>場景列表最新對白預覽顯示純文字；舊對白不受影響<br>已上 dustworld 線上版（版本 20261225-1300-bold）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">司馬飈修為改結丹後期</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">司馬飈修為由結丹中期（Lv11）改為結丹後期（Lv12），人物分頁簡介與描述同步寫明<br>晴國罪修為不變，仍為結丹中期<br>已上 dustworld 線上版（版本 20261225-1241-sima-realm）</p></article>
 <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">角色庫搜尋分組摺疊置頂、Discord ID 名單收起</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色庫頂部加搜尋框，輸入角色名或玩家名即時篩選，搜尋時有符合角色嘅組自動展開<br>主持人視角按玩家分組摺疊，每組一行玩家名加角色數，預設收起、自己嗰組預設展開，另有全部展開／收起<br>角色卡可撳圖釘置頂到最上面「置頂」組，狀態按玩家名存喺本機瀏覽器<br>NPC／測試卡入「其他」組，主持人亦可手動收去其他／移回玩家組<br>玩家名單 Discord 通知 ID 區預設收起，只顯示已填數量，撳展開先見輸入欄<br>已上 dustworld 線上版（版本 20261224-2151-roster）</p></article>
 <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-24</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">龍川大陸圖改獨立圖檔，用返 2048 原圖</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-xs font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖分頁第一層龍川大陸圖由嵌入 index 改為獨立圖檔 continent-map.js，解像度用返 2048 闊原圖，電腦大畫面睇國名地名清晰<br>地圖圖案、臥龍宗名位置、點名過場入宗門地圖全部不變<br>已上 dustworld 線上版（版本 20261224-2004-continent-2048）</p></article>
@@ -5255,6 +5256,51 @@ if (!matchedClass) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
+    // 場景對白粗體：只認 **文字**，其餘純文字（防 XSS）；未配對／空標記照原樣
+    function playBoldSegments(text) {
+      const raw = String(text ?? '');
+      const segs = [];
+      const re = /\*\*([^*]+?)\*\*/g;
+      let last = 0, m;
+      while ((m = re.exec(raw))) {
+        if (!m[1].trim()) continue;
+        if (m.index > last) segs.push({ text: raw.slice(last, m.index), bold: false });
+        segs.push({ text: m[1], bold: true });
+        last = m.index + m[0].length;
+      }
+      if (last < raw.length) segs.push({ text: raw.slice(last), bold: false });
+      return segs;
+    }
+    function playBoldHtml(text) {
+      return playBoldSegments(text).map(seg =>
+        seg.bold ? '<strong>' + escapeHtml(seg.text) + '</strong>' : escapeHtml(seg.text)).join('');
+    }
+    function playPlainText(text) {
+      return playBoldSegments(text).map(seg => seg.text).join('');
+    }
+    // 打字效果用：只顯示純文字頭 n 字，粗體段照樣粗，星號唔閃出
+    function playBoldHtmlSlice(text, n) {
+      let left = n, out = '';
+      for (const seg of playBoldSegments(text)) {
+        if (left <= 0) break;
+        const part = seg.text.slice(0, left);
+        out += seg.bold ? '<strong>' + escapeHtml(part) + '</strong>' : escapeHtml(part);
+        left -= part.length;
+      }
+      return out;
+    }
+    window.playBoldWrap = function(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const sel = el.value.slice(start, end);
+      el.value = el.value.slice(0, start) + '**' + sel + '**' + el.value.slice(end);
+      el.focus();
+      if (sel) el.setSelectionRange(start + 2, end + 2);
+      else el.setSelectionRange(start + 2, start + 2);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
 
     // --- Player Login & Identity ---
     function syncHostPasswordField() {
@@ -5664,9 +5710,9 @@ if (!matchedClass) {
       const latest = playDisplayedMessage();
       if (latest) {
         playTypeKey = playMsgKey(latest);
-        playTypeShown = (latest.text || '').length;
+        playTypeShown = playPlainText(latest.text || '').length;
         const el = document.getElementById('play-dialogue-text');
-        if (el) el.textContent = latest.text || '';
+        if (el) el.innerHTML = playBoldHtml(latest.text || '');
         const cur = document.getElementById('play-type-cursor');
         if (cur) cur.remove();
       }
@@ -5683,17 +5729,18 @@ if (!matchedClass) {
         // 就只可以顯示載入中，唔可以閃「對白尚未開始」。
         const known = playRoom && playRoom.lastMessage;
         if (playEnteringRoomId || !playProgressDecided || known) {
-          return { text: '載入場景中…', typing: false };
+          return { html: escapeHtml('載入場景中…'), typing: false };
         }
-        return { text: '對白尚未開始。', typing: false };
+        return { html: escapeHtml('對白尚未開始。'), typing: false };
       }
       const full = latest.text || '';
+      const plainLen = playPlainText(full).length;
       const key = playMsgKey(latest);
       const instant = playIsDiceMsg(latest) ||
         (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       if (instant || !playTypeInitialized) {
-        stopPlayTypewriter(); playTypeKey = key; playTypeShown = full.length; playTypeText = full;
-        return { text: full, typing: false };
+        stopPlayTypewriter(); playTypeKey = key; playTypeShown = plainLen; playTypeText = full;
+        return { html: playBoldHtml(full), typing: false };
       }
       if (key !== playTypeKey && full === playTypeText && playTypeShown > 0) {
         playTypeKey = key; // optimistic copy confirmed by server: keep typing, don't restart
@@ -5702,15 +5749,15 @@ if (!matchedClass) {
         playTypeTimer = setInterval(() => {
           playTypeShown++;
           const el = document.getElementById('play-dialogue-text');
-          if (el) el.textContent = full.slice(0, playTypeShown);
-          if (playTypeShown >= full.length) {
+          if (el) el.innerHTML = playBoldHtmlSlice(full, playTypeShown);
+          if (playTypeShown >= plainLen) {
             stopPlayTypewriter();
             const cur = document.getElementById('play-type-cursor');
             if (cur) cur.remove();
           }
         }, 30);
       }
-      return { text: full.slice(0, playTypeShown), typing: playTypeShown < full.length };
+      return { html: playBoldHtmlSlice(full, playTypeShown), typing: playTypeShown < plainLen };
     }
     function playCharById(id) { return roster.find(c => String(c.id) === String(id)) || null; }
     // 編輯場景／成員揀選用嘅全體角色：本地 roster + 伺服器全角色目錄
@@ -5782,8 +5829,8 @@ if (!matchedClass) {
     function playLastMessageText(room) {
       const lm = room && room.lastMessage;
       if (!lm) return '尚無對白，撳入場景開場。';
-      if (typeof lm === 'string') return lm;
-      return ((lm.speakerName ? lm.speakerName + '：' : '') + (lm.text || '')) || '尚無對白，撳入場景開場。';
+      if (typeof lm === 'string') return playPlainText(lm);
+      return ((lm.speakerName ? lm.speakerName + '：' : '') + playPlainText(lm.text || '')) || '尚無對白，撳入場景開場。';
     }
     // 場景列表「新對白」標記（跟 Muse 版）：本機記低見過嘅最新對白
     // 簽名；首次開列表現有對白當已睇，之後最新對白變咗就標新，
@@ -6808,7 +6855,7 @@ if (!matchedClass) {
     function playSpeakerBarHtml() {
       if (playCatchup && playMessages.length) {
         const cur = playDisplayedMessage();
-        const typing = playTypeTimer && cur && playTypeShown < (cur.text || '').length;
+        const typing = playTypeTimer && cur && playTypeShown < playPlainText(cur.text || '').length;
         return '<div class="flex flex-wrap items-center gap-2" role="group" aria-label="重溫對白">' +
           '<span class="text-sm text-parchment-200"><span class="font-bold text-gold-300">重溫對白</span> 第 ' +
           (playDisplayIndex + 1) + '/' + playMessages.length + ' 句</span>' +
@@ -6824,7 +6871,8 @@ if (!matchedClass) {
         opts.map(o => '<option value="' + escapeHtml(o.value) + '"' + (o.value === playSpeakerValue ? ' selected' : '') + '>' + escapeHtml(o.label) + '</option>').join('') +
         '</select>' +
         (playSpeakerValue === 'npc' ? '<input id="play-npc-name" value="' + escapeHtml(playNpcName) + '" oninput="setPlayNpcName(this.value)" placeholder="NPC 名" class="w-28 bg-ink-950 border border-gold-500/40 rounded-lg px-2 py-2 text-sm text-parchment-100" />' : '') +
-        '<textarea id="play-input" rows="1" placeholder="輸入對白…" aria-label="輸入對白" oninput="autoGrowPlayInput(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendPlayMessage()}" class="flex-1 min-w-[160px] bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100 focus:outline-none focus:border-jade-400"></textarea>' +
+        '<button type="button" aria-label="粗體" title="粗體（**文字**）" onmousedown="event.preventDefault()" onclick="playBoldWrap(\'play-input\')" class="px-2.5 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-black">B</button>' +
+        '<textarea id="play-input" rows="1" placeholder="輸入對白…" aria-label="輸入對白" oninput="autoGrowPlayInput(this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()===\'b\'){event.preventDefault();playBoldWrap(\'play-input\')}else if(event.key===\'Enter\'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();sendPlayMessage()}" class="flex-1 min-w-[160px] bg-ink-950 border border-gold-500/40 rounded-lg px-3 py-2 text-parchment-100 focus:outline-none focus:border-jade-400"></textarea>' +
         '<button onclick="sendPlayMessage()" class="px-4 py-2 rounded-lg bg-jade-600 hover:bg-jade-500 text-white text-sm font-bold">發言</button>' +
         '<button onclick="openRollFromCard()" class="px-3 py-2 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-bold"><i class="fa-solid fa-dice-d20 mr-1"></i>從角色卡擲骰</button></div>';
     }
@@ -6845,7 +6893,7 @@ if (!matchedClass) {
           '</div>' +
           (m.pending ? '<span class="text-[11px] text-jade-300/80">發送中…</span>' : '') +
           '<div class="mt-0.5 text-sm leading-relaxed text-parchment-100 whitespace-pre-wrap break-words">' +
-          escapeHtml(m.text || '') + '</div></div>';
+          playBoldHtml(m.text || '') + '</div></div>';
       }).join('');
     }
     // 量度立繪人物範圍（透明圖 alpha 包圍盒），人物原大小顯示、五個位同一視覺大小；
@@ -7073,7 +7121,7 @@ if (!matchedClass) {
               playLineButtonsHtml(latest, playDisplayIndex, true) + '</span>'
             : '') +
           '<div class="flex items-start justify-between gap-3"><div class="min-w-0 flex-1">' +
-          '<div class="play-dialogue-text"><span id="play-dialogue-text">' + escapeHtml(dlg.text) + '</span>' +
+          '<div class="play-dialogue-text"><span id="play-dialogue-text">' + dlg.html + '</span>' +
           (dlg.typing ? '<span id="play-type-cursor" class="play-type-cursor">▌</span>' : '') + '</div></div>' +
           '</div>' +
           '<div class="mt-2">' + playSpeakerBarHtml() + '</div></div>';
@@ -7087,9 +7135,11 @@ if (!matchedClass) {
           h += '<div class="absolute inset-0 z-50 flex items-center justify-center px-4" style="background:rgba(5,6,8,.65)" role="dialog" aria-label="編輯對白">' +
             '<div class="rounded-2xl p-4 shadow-2xl" style="width:min(100%,30rem);border:1px solid rgba(201,158,54,.55);background:rgba(10,12,14,.98);backdrop-filter:blur(12px)">' +
             '<p class="font-calligraphy text-lg tracking-wider" style="color:#f5d782">編輯對白・' + escapeHtml(playLineEditor.speakerName) + '</p>' +
-            '<label for="play-line-edit" class="mt-2 block text-sm font-semibold text-parchment-100">對白內容</label>' +
+            '<div class="mt-2 flex items-center justify-between"><label for="play-line-edit" class="block text-sm font-semibold text-parchment-100">對白內容</label>' +
+            '<button type="button" aria-label="粗體" title="粗體（**文字**）" onmousedown="event.preventDefault()" onclick="playBoldWrap(\'play-line-edit\')" class="px-2.5 py-1 rounded-lg bg-ink-800 border border-gold-500/50 text-gold-300 hover:text-white text-sm font-black">B</button></div>' +
             '<textarea id="play-line-edit" aria-label="編輯對白內容" rows="4" autofocus ' +
             'oninput="playLineEditorInput(this.value)" ' +
+            'onkeydown="if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()===\'b\'){event.preventDefault();playBoldWrap(\'play-line-edit\')}" ' +
             'class="mt-1.5 w-full rounded-lg px-3 py-2 text-base leading-relaxed text-parchment-100 outline-none" ' +
             'style="resize:vertical;border:1px solid rgba(201,158,54,.45);background:rgba(10,12,14,.8)">' +
             escapeHtml(playLineEditor.text) + '</textarea>' +
@@ -7110,7 +7160,7 @@ if (!matchedClass) {
             '<p class="font-calligraphy text-lg tracking-wider" style="color:#f0a49e">刪除呢句對白？</p>' +
             '<p class="mt-2 text-sm font-bold" style="color:#f5d782">' + escapeHtml(playLineDelete.speakerName) + '</p>' +
             '<p class="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-parchment-100" style="max-height:8rem;overflow-y:auto">' +
-            escapeHtml(playLineDelete.text) + '</p>' +
+            playBoldHtml(playLineDelete.text) + '</p>' +
             '<p class="mt-2 text-sm" style="color:#b8ab8d">刪除後無法復原，房內所有人都會即時睇唔到呢句。</p>' +
             '<div class="mt-3 flex gap-2">' +
             '<button type="button" aria-label="取消刪除對白" onclick="closePlayLineDelete()" ' +

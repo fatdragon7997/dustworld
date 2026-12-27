@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261227-1316-map-library-intro';
+    window.DW_BUILD = '20261227-1344-scene-bg-unread';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1603,6 +1603,9 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景背景圖移除功法封面</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">編輯場景嘅背景圖選擇格移除所有功法封面（連通用龍／通用鶴），只保留真正場景背景同上傳圖片做背景<br>已經用緊功法封面做背景嘅場景現有背景唔郁，保存其他改動照保留；設定庫書櫃封面不受影響<br>已上 dustworld 線上版（版本 20261227-1344-scene-bg-unread）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景列表未讀數</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">場景列表每間房加未讀對白句數細徽章（紅底白字，超過 99 顯示 99+），同「新對白」標示一齊顯示；已合併場景摺疊區標題顯示入面各房未讀總數<br>未讀數按檢視者自己嘅閱讀進度計，主持人同玩家各自一份；從未入過嘅場景全部對白計未讀，入房追到最新一句後清零<br>已上 dustworld 線上版（版本 20261227-1344-scene-bg-unread）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">設定庫移除門規卡</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">移除設定庫頂部「臥龍宗門規」摺疊卡，設定庫唔再顯示門規<br>門規保留喺地圖：撳臥龍殿介紹卡「門規」入口照見六條；創角資訊卡不變<br>已上 dustworld 線上版（版本 20261227-1344-scene-bg-unread）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">地圖藏經閣介紹刪走部數</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖撳藏經閣嘅介紹刪走功法部數，改為：「宗門最深處的高閣，功法典籍都在裏面的修仙書櫃。推門而入，便可取書翻看。」<br>Muse 版同線上版介紹逐字一致，之後新增功法唔使再改部數；其他地點介紹不變<br>已上 dustworld 線上版（版本 20261227-1316-map-library-intro）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-26</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">臥龍宗門規</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖撳臥龍殿，介紹卡加「門規」入口，顯示臥龍宗門規六條<br>設定庫頂部加「臥龍宗門規」摺疊卡（創角資訊之上），內容相同<br>已上 dustworld 線上版（版本 20261226-1836-mengui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-26</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">全功法 Lv4 修為提升、小成間距照舊 +3</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">全部 14 門功法（包括專屬功法）Lv4 改為特性／被動「修為提升」：你可以增加一項自選屬性值2點，或者你可以增加二項自選屬性值各1點<br>原本 Lv4 及之後招式與特性全部向後退 1 等，Lv2、Lv3 與護體靈光不變；小成間距照舊原招 +3 等（最低 Lv5），大成跟小成 +3<br>角色卡 Lv4 解鎖後，喺功法「修為提升」一列自選屬性（六維），每門功法各自一份，套用落屬性計算並喺玉牌顯示「修為+N」來源；未選擇不計，可隨時更改或清除<br>公式等級門檻、原文境界字句、書頁境界標題、角色卡解鎖與施展檢查跟新等級；資源上限表不變，法術不變<br>已上 dustworld 線上版（版本 20261226-1815-lv4-xiuwei）</p></article>
@@ -5953,6 +5956,13 @@ if (!matchedClass) {
       const key = String(currentPlayerName || '').toLowerCase() + '|' + room.id;
       return key in seen && seen[key] !== sig;
     }
+    // 未讀句數（伺服器按檢視者閱讀進度計，room.unreadCount）：
+    // 紅底白字細徽章，超過 99 顯示 99+，追到最新清零。
+    function playUnreadBadgeHtml(room) {
+      const n = Number(room && room.unreadCount) || 0;
+      if (n <= 0) return '';
+      return '<span class="shrink-0 text-[11px] font-black text-white px-1.5 py-0.5 rounded-full" style="background:#c83e37" aria-label="未讀 ' + n + ' 句">' + (n > 99 ? '99+' : n) + '</span>';
+    }
     function playMarkListSeen(room) {
       if (!room) return;
       const seen = playListSeenMap();
@@ -7246,6 +7256,7 @@ if (!matchedClass) {
             (gm ? '<span class="shrink-0 text-[11px] font-bold text-white px-1.5 py-0.5 rounded" style="background:#c0392b">我建立</span>'
                 : '<span class="shrink-0 text-[11px] font-bold text-gold-300 px-1.5 py-0.5 rounded border border-gold-500/60">成員</span>') +
             (playRoomHasNewLine(room) ? '<span class="shrink-0 text-[11px] font-black text-white px-1.5 py-0.5 rounded" style="background:#c83e37">新對白</span>' : '') +
+            playUnreadBadgeHtml(room) +
             (playIsActiveMerged(room) ? '<span class="shrink-0 text-[11px] font-bold text-jade-300 px-1.5 py-0.5 rounded border border-jade-400/60">合併場景</span>' : '') +
             (playIsMergedRoom(room) && !playIsActiveMerged(room) ? '<span class="shrink-0 text-[11px] font-bold text-parchment-300 px-1.5 py-0.5 rounded border border-parchment-300/40">已解除合併</span>' : '') + '</span>' +
             '<span class="flex items-center gap-1.5 text-sm text-parchment-200/90 min-w-0">' +
@@ -7280,7 +7291,7 @@ if (!matchedClass) {
         if (mergedSourceRooms.length) {
           h += '<div class="dao-card rounded-2xl p-3">' +
             '<button onclick="togglePlayMergedSection()" aria-expanded="' + (playMergedSectionOpen ? 'true' : 'false') + '" class="w-full flex items-center justify-between text-left font-bold text-gold-300 text-sm">' +
-            '<span>已合併場景（' + mergedSourceRooms.length + '）</span>' +
+            '<span class="flex items-center gap-2">已合併場景（' + mergedSourceRooms.length + '）' + playUnreadBadgeHtml({ unreadCount: mergedSourceRooms.reduce((sum, r) => sum + (Number(r.unreadCount) || 0), 0) }) + '</span>' +
             '<i class="fa-solid fa-chevron-' + (playMergedSectionOpen ? 'up' : 'down') + '"></i></button>';
           if (playMergedSectionOpen) {
             h += '<div class="mt-3 space-y-2">' + mergedSourceRooms.map(room => {
@@ -7434,16 +7445,12 @@ if (!matchedClass) {
             ? window.__playSlotDraft : ['auto','auto','auto','auto','auto'];
           const slotNames = ['一（最左）','二','三（中間）','四','五（最右）'];
           const slotShort = ['一','二','三','四','五'];
+          // 背景選擇格只留真正場景背景，功法封面唔再俾揀（主持人
+          // 2026-12-27）；已經用緊封面做背景嘅場景現有背景唔郁，
+          // 保存其他改動照保留原封面（伺服器只拒新揀封面）。
           const bgAssets = [
             ['hall-desktop', '藏經閣（桌面）'], ['hall-mobile', '藏經閣（手機）'],
-            ['wolongzong-entrance', '臥龍宗入口'],
-            ['jiaolong', '《蛟龍拳法》封面'], ['tiangang', '《天罡鬥神流》封面'],
-            ['wushou', '《五獸真形》封面'], ['qingyuan', '《青元劍訣》封面'],
-            ['sancai', '《三才劍法譜》封面'], ['xuesha', '《血煞劍訣》封面'],
-            ['yuehua-faxiu', '《月華仙經》封面'], ['pixiu', '《乾坤貔貅功》封面'],
-            ['princess', '《來自西方的公主》封面'], ['qingnang', '《青囊金針訣》封面'],
-            ['jiefu', '《嗟夫刀法》封面'],
-            ['dragon-generic', '通用龍封面'], ['crane-generic', '通用鶴封面']
+            ['wolongzong-entrance', '臥龍宗入口']
           ];
           const bgDraft = window.__playBgDraft || 'hall-desktop';
           const isUploadBg = playScene.background &&
@@ -7749,11 +7756,10 @@ function dwPersonsHtml(){
  return list.map(dwPersonCardHtml).join('');
 }
 function dwRenderPersonsOnly(){var w=document.getElementById('dw-persons-wrap');if(w)w.innerHTML=dwPersonsHtml();}
-function dwSectRulesHtml(){return '<details class="card dw-creation"><summary>臥龍宗門規</summary><ol style="list-style:none;padding:0;margin:10px 0 0;line-height:1.9;font-size:14.5px"><li>一、同門相護，不得相殘。</li><li>二、宗門所在，不得外泄；隱匿陣法，不得擅動。</li><li>三、藏經閣功法，可借閱，不可外傳。</li><li>四、靈田丹房，各人照料，不得荒廢。</li><li>五、接凡人所託，量力而為，不得欺凌凡人。</li><li>六、山門之外，不提宗門之名。</li></ol></details>';}
 function dwCreationGuideHtml(){return "<details class=\"card dw-creation\"><summary>創角資訊</summary><div class=\"dw-creation-grid\"><ul>\n<li>數值：Point Buy（<a href=\"https://chicken-dinner.com/5e/5e-point-buy.html\" target=\"_blank\" rel=\"noopener\">配點工具</a>）</li>\n<li>種族：人類（Human），得到的數值加值改為 1 個 +2 和 1 個 +1</li>\n<li>年齡：建議 15–20 歲，太老可能無命修練落去</li>\n<li>技能熟練：自選 3 個（煉丹、煉器無法在創角時選擇；煉器暫未開放）</li>\n<li>豁免：選 1 個熟練</li>\n<li>陣營：禁所有邪惡</li>\n<li>未來畫風：戰鬥風格</li>\n<li>個人背景：不是龍傲天背景即可</li>\n<li>功法：休整期時可以學習其他的功法，並不計算在總等級</li>\n<li>築基期：升至築基期需要服用築基丹，然後擲 1 個 1D20，高過 18 者成功築基。成功後：2 項數值 +2；自選任一豁免熟練</li>\n</ul><div><h4>屬性</h4><ul>\n<li><b>武力（STR）</b>：代表着角色戰鬥的天賦、觸覺，因而影響到攻擊的命中</li>\n<li><b>身法（DEX）</b>：代表着角色的敏捷，因而影響到角色的防禦力（AC）</li>\n<li><b>根骨（CON）</b>：代表着角色身體的強健，因而影響到角色的血量</li>\n<li><b>智力（INT）</b>：代表着角色的才智，因而影響到學習的速度、煉丹的把握</li>\n<li><b>神識（WIS）</b>：代表着角色的心智，因而影響到心靈攻擊的強弱和抵抗</li>\n<li><b>魅力（CHA）</b>：代表着角色在社交時的能力，在馴化靈獸或在社交場合時這些人會更得心應手</li>\n<li><b>炁（讀音：氣）</b>：代表着修仙者的修為，數字愈高法術和攻擊的傷害、防禦力、血量也會愈高，但不會對靈寵、法寶和陣法的數值有所增長。每升一級增加等同等級的炁力，在突破境界時也會增加若干炁力。招式公式中的炁加值按下表以等級計算。</li>\n</ul><p class=\"dw-creation-note\">血量：每等級根骨調整值 + 6，總和加上炁的調整值。防禦力（AC）：10（基值）+ 身法調整值 + 炁加值（另加功法等加值）。</p></div><div class=\"dw-creation-wide\"><h4>境界與炁加值</h4><table><thead><tr><th>境界</th><th>等級</th><th>炁加值</th></tr></thead><tbody><tr><td>凡人</td><td>1</td><td>—</td></tr><tr><td>煉氣期初期</td><td>2</td><td>+0</td></tr><tr><td>煉氣期中期</td><td>3</td><td>+1</td></tr><tr><td>煉氣期後期</td><td>4</td><td>+2</td></tr><tr><td>煉氣期大圓滿</td><td>5</td><td>+3</td></tr><tr><td>築基期初期</td><td>6</td><td>+5</td></tr><tr><td>築基期中期</td><td>7</td><td>+6</td></tr><tr><td>築基期後期</td><td>8</td><td>+7</td></tr><tr><td>築基期大圓滿</td><td>9</td><td>+8</td></tr><tr><td>結丹期初期</td><td>10</td><td>+10</td></tr><tr><td>結丹期中期</td><td>11</td><td>+12</td></tr><tr><td>結丹期後期</td><td>12</td><td>+14</td></tr><tr><td>結丹期大圓滿</td><td>13</td><td>+16</td></tr><tr><td>元嬰期初期</td><td>14</td><td>—</td></tr></tbody></table><p>資源：每套功法使用各自的資源，如真元、鬪氣、燈魂與金針；招式消耗按該功法所載的資源扣除，上限與回復方式見各功法原文。</p>\n<p class=\"small\">來源：<a href=\"https://app.notion.com/p/bcaf2b187cbe4cee81534502b9c810c6\" target=\"_blank\" rel=\"noopener\">Notion「創角資訊」</a>、<a href=\"https://app.notion.com/p/7e5a77773c8a463c8e153adaf05bd40b\" target=\"_blank\" rel=\"noopener\">「功法/庇佑」</a>（封塵功法未匯入）。</p></div></div></details>";}
 function dwLibraryHtml(){
  var cats=[''].concat(Array.from(new Set(dwTechniques().map(function(e){return e.category}))));
- var h='<h2 style="color:var(--gold)">設定庫 · 藏經閣</h2>'+dwSectRulesHtml()+dwCreationGuideHtml()+'<div class="tabs">'+
+ var h='<h2 style="color:var(--gold)">設定庫 · 藏經閣</h2>'+dwCreationGuideHtml()+'<div class="tabs">'+
  '<button class="'+(DW.libTab==='shelf'?'on':'')+'" onclick="DW.libTab=\'shelf\';dwRenderLibrary()">功法書櫃</button>'+
  '<button class="'+(DW.libTab==='spells'?'on':'')+'" onclick="DW.libTab=\'spells\';dwRenderLibrary()">法術</button>'+
  '<button class="'+(DW.libTab==='persons'?'on':'')+'" onclick="DW.libTab=\'persons\';dwRenderLibrary()">人物</button></div>';

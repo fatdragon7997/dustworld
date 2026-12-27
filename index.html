@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261226-1836-mengui';
+    window.DW_BUILD = '20261227-1316-map-library-intro';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1603,6 +1603,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">地圖藏經閣介紹刪走部數</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖撳藏經閣嘅介紹刪走功法部數，改為：「宗門最深處的高閣，功法典籍都在裏面的修仙書櫃。推門而入，便可取書翻看。」<br>Muse 版同線上版介紹逐字一致，之後新增功法唔使再改部數；其他地點介紹不變<br>已上 dustworld 線上版（版本 20261227-1316-map-library-intro）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-26</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">臥龍宗門規</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">地圖撳臥龍殿，介紹卡加「門規」入口，顯示臥龍宗門規六條<br>設定庫頂部加「臥龍宗門規」摺疊卡（創角資訊之上），內容相同<br>已上 dustworld 線上版（版本 20261226-1836-mengui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-26</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">全功法 Lv4 修為提升、小成間距照舊 +3</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">全部 14 門功法（包括專屬功法）Lv4 改為特性／被動「修為提升」：你可以增加一項自選屬性值2點，或者你可以增加二項自選屬性值各1點<br>原本 Lv4 及之後招式與特性全部向後退 1 等，Lv2、Lv3 與護體靈光不變；小成間距照舊原招 +3 等（最低 Lv5），大成跟小成 +3<br>角色卡 Lv4 解鎖後，喺功法「修為提升」一列自選屬性（六維），每門功法各自一份，套用落屬性計算並喺玉牌顯示「修為+N」來源；未選擇不計，可隨時更改或清除<br>公式等級門檻、原文境界字句、書頁境界標題、角色卡解鎖與施展檢查跟新等級；資源上限表不變，法術不變<br>已上 dustworld 線上版（版本 20261226-1815-lv4-xiuwei）</p></article>
     <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-25</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景合併</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">主持人可將兩個場景合併：新開合併場景，兩邊成員一齊入去之後一齊講，背景可揀用邊邊<br>原本兩間房保留，合併期間唯讀並收喺「已合併場景」摺疊區，舊對白留喺原房；玩家只睇到合併後對白<br>解除合併後原本兩間房恢復發言，合併場景保留並隱藏，主持人可睇返舊對白或再顯示<br>已上 dustworld 線上版（版本 20261225-1641-scene-merge）</p></article>
@@ -9123,7 +9124,7 @@ if(document.readyState!=='loading')dwRenderLibrary();
     dan: ['丹房','靈田旁隔竹林的小屋，煙囪常冒淡淡青煙。平日煉些常用丹藥，藥草採下來便就近送進去。'],
     hall: ['臥龍殿','宗門總部大殿，議事都在這裏。平日不算熱鬧，有事才聚人。'],
     array: ['陣眼亭','尚未解鎖。只知隱匿大陣的陣眼在領地正中間的地底，迷霧未散，暫時去不得。'],
-    library: ['藏經閣','宗門最深處的高閣，十三部功法典籍都在裏面的修仙書櫃。推門而入，便可取書翻看。']
+    library: ['藏經閣','宗門最深處的高閣，功法典籍都在裏面的修仙書櫃。推門而入，便可取書翻看。']
   };
   var entering = false;
   window.dwMapSelect = function(key){

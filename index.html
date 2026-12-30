@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261230-1022-mobile-nav-bottom';
+    window.DW_BUILD = '20261230-1028-arts-icon';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -989,7 +989,7 @@
             <span>角色庫</span>
           </button>
           <button id="main-tab-arts" onclick="switchMainTab('arts')" class="px-4 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition flex items-center gap-1.5">
-            <i class="fa-solid fa-book-sparkles"></i>
+            <i class="fa-solid fa-book-open"></i>
             <span>功法</span>
           </button>
           <button id="main-tab-play" onclick="switchMainTab('play')" class="px-4 py-1.5 rounded-lg text-parchment-200 hover:text-gold-300 font-semibold transition flex items-center gap-1.5">
@@ -1531,7 +1531,7 @@
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gold-500/20 pb-4">
         <div>
           <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider">
-            <i class="fa-solid fa-book-sparkles text-jade-400 mr-2"></i>藏經閣
+            <i class="fa-solid fa-book-open text-jade-400 mr-2"></i>藏經閣
           </h2>
           <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">本系統中「功法」等同於「職業」。點擊下方功法典籍，即可進入查看該功法的境界成長表與所有招式內容。</p>
         </div>
@@ -1640,6 +1640,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">功法圖示修正</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機底欄「功法」圖示換返顯示得到嘅書本圖示，藏經閣標題同選擇功法標題一併修正<br>已上 dustworld 線上版（版本 20261230-1028-arts-icon）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機底欄位置修正</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機版圖示導覽固定喺畫面最底一行<br>已上 dustworld 線上版（版本 20261230-1022-mobile-nav-bottom）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版介面整理</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機版導覽搬去最底一行，只顯示大圖示，當前分頁金底標示<br>建立角色同匯入存檔放入角色庫頁面；手機版移除浮動擲骰記錄掣（記錄保留，桌面版照舊）<br>頂欄移除「專屬規則・角色庫與功法典籍」一行<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修為提升未揀提示</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡六維下面加「修為提升未揀」提示，功法 Lv4 已解鎖但未揀屬性時顯示<br>撳提示跳去揀屬性位置，揀咗即消失<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
@@ -1766,7 +1767,7 @@
     <div class="dao-card rounded-2xl max-w-xl w-full p-6 space-y-4 bg-ink-900 border-gold-400/50 shadow-2xl max-h-[85vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-gold-500/25 pb-3">
         <h3 class="font-calligraphy text-2xl text-gold-400">
-          <i class="fa-solid fa-book-sparkles text-jade-400 mr-2"></i>選擇修習功法（職業）
+          <i class="fa-solid fa-book-open text-jade-400 mr-2"></i>選擇修習功法（職業）
         </h3>
         <button onclick="closeSelectClassForSheetModal()" class="text-parchment-300 hover:text-white text-xl">
           <i class="fa-solid fa-xmark"></i>

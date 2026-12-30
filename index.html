@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261230-1015-mobile-ui';
+    window.DW_BUILD = '20261230-1022-mobile-nav-bottom';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -887,7 +887,8 @@
 
     /* 手機版：底欄淨圖示、建立/上傳入角色庫、移除浮動擲骰記錄掣 */
     @media (max-width: 639px) {
-      #dw-main-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0 !important;
+      header.sticky { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+      #dw-main-nav { position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 40; margin: 0 !important; transform: none;
         border-radius: 0; border-left: none; border-right: none; border-bottom: none;
         padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around;
         background: rgba(13,16,19,.96); backdrop-filter: blur(8px); }
@@ -1639,6 +1640,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機底欄位置修正</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機版圖示導覽固定喺畫面最底一行<br>已上 dustworld 線上版（版本 20261230-1022-mobile-nav-bottom）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版介面整理</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機版導覽搬去最底一行，只顯示大圖示，當前分頁金底標示<br>建立角色同匯入存檔放入角色庫頁面；手機版移除浮動擲骰記錄掣（記錄保留，桌面版照舊）<br>頂欄移除「專屬規則・角色庫與功法典籍」一行<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修為提升未揀提示</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡六維下面加「修為提升未揀」提示，功法 Lv4 已解鎖但未揀屬性時顯示<br>撳提示跳去揀屬性位置，揀咗即消失<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">入門法術《淨衣術》、角色卡法術分頁、《入門法術集》</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">新增入門法術《淨衣術》（戲法，練氣期初期可修習，無消耗）入設定庫法術<br>角色卡新增「法術」分頁，已學法術集中施展；入門五招（控物術、舞光術、傳心術、火彈術、淨衣術）已加入所有已建立角色卡，新角色預設學識五招<br>藏經閣書櫃新增《入門法術集》一本，逐頁睇五招原文<br>已上 dustworld 線上版（版本 20261230-0945-intro-spells）</p></article>
@@ -9360,6 +9362,19 @@ if(document.readyState!=='loading')dwRenderLibrary();
       if (arts) arts.classList.remove('dw-arts-in');
     }, 4500);
   };
+})();
+</script>
+<script>
+/* 手機底欄：nav 原本喺 header（backdrop-filter）入面，fixed 會以 header 做定位框浮咗上頂；
+   手機時搬去 body 直接子元素，桌面還原原位。 */
+(function(){
+  var nav=document.getElementById('dw-main-nav'); if(!nav) return;
+  var home=nav.parentNode, next=nav.nextSibling;
+  var mq=window.matchMedia('(max-width: 639px)');
+  function place(){ if(mq.matches){ if(nav.parentNode!==document.body) document.body.appendChild(nav); }
+    else if(nav.parentNode!==home){ home.insertBefore(nav,next); } }
+  place();
+  if(mq.addEventListener) mq.addEventListener('change',place); else if(mq.addListener) mq.addListener(place);
 })();
 </script>
 </body>

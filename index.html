@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261230-0945-intro-spells';
+    window.DW_BUILD = '20261230-1015-mobile-ui';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -884,6 +884,20 @@
     #roll-card-picker { position:fixed; inset:0; z-index:76; display:none; align-items:center; justify-content:center; background:rgba(3,5,6,.72); padding:16px; }
     #roll-card-picker.open { display:flex; }
   
+
+    /* 手機版：底欄淨圖示、建立/上傳入角色庫、移除浮動擲骰記錄掣 */
+    @media (max-width: 639px) {
+      #dw-main-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0 !important;
+        border-radius: 0; border-left: none; border-right: none; border-bottom: none;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around;
+        background: rgba(13,16,19,.96); backdrop-filter: blur(8px); }
+      #dw-main-nav button { flex: 1; justify-content: center; padding: 10px 0 !important; font-size: 22px; }
+      #dw-main-nav button span { display: none; }
+      .dw-header-create, .dw-header-upload { display: none !important; }
+      #dice-log-btn { display: none !important; }
+      #dice-log-panel { bottom: 84px; }
+      body { padding-bottom: 84px; }
+    }
   /* 臥龍宗互動地圖 */
   .dw-map-wrap{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid rgba(201,158,54,.45);box-shadow:0 18px 50px rgba(0,0,0,.55);background:#10161a}
   .dw-map-stage{position:absolute;inset:0;transition:transform 1.55s cubic-bezier(.22,.61,.36,1);transform-origin:49.5% 11.5%}
@@ -964,12 +978,11 @@
             <h1 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider leading-none">
               封塵榜
             </h1>
-            <p class="text-xs text-jade-400/80 tracking-widest mt-0.5">專屬規則・角色庫與功法典籍</p>
           </div>
         </div>
 
         <!-- 兩大核心分頁切換：角色庫 / 功法 -->
-        <nav class="flex items-center bg-ink-900 border border-gold-500/35 rounded-xl p-1 text-sm ml-1 sm:ml-4">
+        <nav id="dw-main-nav" class="flex items-center bg-ink-900 border border-gold-500/35 rounded-xl p-1 text-sm ml-1 sm:ml-4">
           <button id="main-tab-roster" onclick="switchMainTab('roster')" class="px-4 py-1.5 rounded-lg bg-gold-500 text-ink-950 font-bold transition flex items-center gap-1.5 shadow">
             <i class="fa-solid fa-users"></i>
             <span>角色庫</span>
@@ -1009,12 +1022,12 @@
           <i class="fa-solid fa-rotate"></i><span>重試同步</span>
         </button>
 
-        <button onclick="createCharacterDirectly()" class="create-character-btn px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-bold transition flex items-center gap-1.5 shadow">
+        <button onclick="createCharacterDirectly()" class="create-character-btn dw-header-create px-3 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-sm font-bold transition flex items-center gap-1.5 shadow">
           <i class="fa-solid fa-user-plus"></i>
           <span>建立角色</span>
         </button>
 
-        <label class="px-2.5 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-jade-500/30 text-jade-300 text-sm transition flex items-center gap-1.5 cursor-pointer" title="匯入角色卡 .json 存檔">
+        <label class="dw-header-upload px-2.5 py-1.5 rounded-lg bg-ink-800 hover:bg-ink-700 border border-jade-500/30 text-jade-300 text-sm transition flex items-center gap-1.5 cursor-pointer" title="匯入角色卡 .json 存檔">
           <i class="fa-solid fa-upload"></i>
           <span class="hidden sm:inline">匯入存檔</span>
           <input type="file" accept=".json" onchange="importJSONFile(event)" class="hidden" />
@@ -1054,6 +1067,10 @@
           <button onclick="createCharacterDirectly()" class="create-character-btn px-4 py-2 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 hover:from-gold-400 hover:to-gold-300 text-ink-950 font-bold text-sm transition shadow-lg flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i>建立新角色
           </button>
+          <label class="px-4 py-2 rounded-xl bg-ink-800 hover:bg-ink-700 border border-jade-500/30 text-jade-300 font-bold text-sm transition flex items-center gap-1.5 cursor-pointer" title="匯入角色卡 .json 存檔">
+            <i class="fa-solid fa-upload"></i>匯入存檔
+            <input type="file" accept=".json" onchange="importJSONFile(event)" class="hidden" />
+          </label>
         </div>
       </div>
 
@@ -1198,6 +1215,7 @@
               </div>
             </div>
 
+            <div id="ability-boost-badge"></div>
             <!-- 其他基本資料一行 -->
             <div class="grid grid-cols-2 gap-3">
               <div>
@@ -1621,6 +1639,8 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版介面整理</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機版導覽搬去最底一行，只顯示大圖示，當前分頁金底標示<br>建立角色同匯入存檔放入角色庫頁面；手機版移除浮動擲骰記錄掣（記錄保留，桌面版照舊）<br>頂欄移除「專屬規則・角色庫與功法典籍」一行<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修為提升未揀提示</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡六維下面加「修為提升未揀」提示，功法 Lv4 已解鎖但未揀屬性時顯示<br>撳提示跳去揀屬性位置，揀咗即消失<br>已上 dustworld 線上版（版本 20261230-1015-mobile-ui）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">入門法術《淨衣術》、角色卡法術分頁、《入門法術集》</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">新增入門法術《淨衣術》（戲法，練氣期初期可修習，無消耗）入設定庫法術<br>角色卡新增「法術」分頁，已學法術集中施展；入門五招（控物術、舞光術、傳心術、火彈術、淨衣術）已加入所有已建立角色卡，新角色預設學識五招<br>藏經閣書櫃新增《入門法術集》一本，逐頁睇五招原文<br>已上 dustworld 線上版（版本 20261230-0945-intro-spells）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景背景圖移除功法封面</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">編輯場景嘅背景圖選擇格移除所有功法封面（連通用龍／通用鶴），只保留真正場景背景同上傳圖片做背景<br>已經用緊功法封面做背景嘅場景現有背景唔郁，保存其他改動照保留；設定庫書櫃封面不受影響<br>已上 dustworld 線上版（版本 20261227-1344-scene-bg-unread）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-27</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景列表未讀數</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">場景列表每間房加未讀對白句數細徽章（紅底白字，超過 99 顯示 99+），同「新對白」標示一齊顯示；已合併場景摺疊區標題顯示入面各房未讀總數<br>未讀數按檢視者自己嘅閱讀進度計，主持人同玩家各自一份；從未入過嘅場景全部對白計未讀，入房追到最新一句後清零<br>已上 dustworld 線上版（版本 20261227-1344-scene-bg-unread）</p></article>
@@ -2257,7 +2277,7 @@
       const tech = ((char && char.class) || '').trim();
       const cur = (char && char.abilityBoosts && char.abilityBoosts[tech]) || '';
       const opt = (val, label) => `<option value="${val}"${val === cur ? ' selected' : ''}>${label}</option>`;
-      let html = '<div class="mt-2 flex flex-wrap items-center gap-2"><span class="text-[11px] text-jade-300/90 font-bold">修為提升自選</span>'
+      let html = '<div id="ability-boost-select-wrap" class="mt-2 flex flex-wrap items-center gap-2"><span class="text-[11px] text-jade-300/90 font-bold">修為提升自選</span>'
         + '<select data-lockable="true" onchange="updateAbilityBoost(this.value)" class="bg-ink-900 border border-jade-500/40 rounded-lg px-2 py-1 text-xs text-parchment-100" aria-label="修為提升自選屬性">'
         + opt('', '未選擇');
       for (const k of ABILITY_BOOST_KEYS) html += opt(k + '+2', ABILITY_BOOST_NAMES[k] + ' +2');
@@ -2277,6 +2297,15 @@
       if (val && Object.keys(parseAbilityBoost(val)).length) char.abilityBoosts[tech] = val;
       else delete char.abilityBoosts[tech];
       recalculateAll(true);
+    };
+    window.jumpToAbilityBoost = function() {
+      if (window.switchSheetSubTab) switchSheetSubTab('combat');
+      const wrap = document.getElementById('ability-boost-select-wrap');
+      if (wrap) {
+        wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const sel = wrap.querySelector('select');
+        if (sel) setTimeout(() => sel.focus(), 350);
+      }
     };
     function getManualAbilityExtra(char, key) {
       return Number(char && char.abilityExtra && char.abilityExtra[key]) || 0;
@@ -3524,6 +3553,16 @@
             </div>
           `;
         }).join('');
+      }
+
+      // 修為提升未揀提示：Lv4 已解鎖但未揀屬性
+      const boostBadge = document.getElementById('ability-boost-badge');
+      if (boostBadge) {
+        const tech = ((char.class) || '').trim();
+        const chosen = tech && char.abilityBoosts && Object.keys(parseAbilityBoost(char.abilityBoosts[tech])).length;
+        boostBadge.innerHTML = (lv >= 4 && tech && !chosen)
+          ? `<button type="button" onclick="jumpToAbilityBoost()" class="mt-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/60 text-amber-200 text-xs font-bold transition hover:bg-amber-500/25"><i class="fa-solid fa-arrow-up-from-bracket mr-1"></i>修為提升未揀：《${escapeHtml(tech)}》</button>`
+          : '';
       }
 
       // 3. 神通與技能檢定

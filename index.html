@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261231-2247-expression-button-halfbody';
+    window.DW_BUILD = '20261231-2315-expression-button-halfbody-parity';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1135,7 +1135,7 @@
             <i class="fa-solid fa-eye mr-1"></i>檢視模式（數值鎖定防誤觸）
           </span>
 
-          <button type="button" onclick="openExpressionsModal()" aria-label="立繪表情" title="立繪表情" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-ink-950 border border-gold-500/50 text-gold-400 hover:text-gold-300 hover:border-gold-400 transition shadow"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button>
+          <button type="button" onclick="openExpressionsModal()" aria-label="立繪表情" title="立繪表情" class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-gold-500/45 bg-ink-800 px-2 text-gold-400 transition hover:border-gold-400/80 hover:bg-ink-700"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button>
 
           <button id="btn-toggle-edit" onclick="toggleSheetEditMode()" class="px-4 py-1.5 rounded-lg bg-gold-500 hover:bg-gold-400 text-ink-950 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
             <i class="fa-solid fa-pen-to-square"></i>
@@ -1241,15 +1241,13 @@
       </section>
 
       <!-- 立繪表情視窗（參考 Cocofolia）：右上角圖示掣開，上傳命名表情圖，場景發言揀用 -->
-      <div id="expressions-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if (event.target === this) closeExpressionsModal()">
-        <div class="dao-card rounded-2xl max-w-2xl w-full max-h-[88dvh] overflow-y-auto bg-ink-900 border-gold-400/50 shadow-2xl" role="dialog" aria-modal="true" aria-label="立繪表情">
-          <div class="sticky top-0 z-10 flex items-center justify-between bg-ink-900 border-b border-gold-500/25 px-5 py-3.5">
-            <h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情</h3>
-            <button type="button" onclick="closeExpressionsModal()" aria-label="關閉立繪表情視窗" class="text-parchment-300 hover:text-white text-xl leading-none px-1">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
+      <div id="expressions-modal" class="fixed inset-0 z-50 bg-black/55 hidden items-center justify-center px-3 py-4 sm:px-4" onclick="if (event.target === this) closeExpressionsModal()">
+        <div class="dao-card max-h-[92dvh] lg:max-h-[88dvh] w-full max-w-2xl lg:max-w-4xl overflow-y-auto rounded-2xl bg-ink-900 p-5 lg:p-7" role="dialog" aria-modal="true" aria-label="立繪表情">
+          <div class="sticky -top-5 lg:-top-7 z-10 -mx-5 lg:-mx-7 -mt-5 lg:-mt-7 mb-4 flex items-center justify-between gap-3 border-b border-gold-500/20 bg-ink-900 px-5 lg:px-7 pb-3 pt-5 lg:pt-7">
+            <h3 class="font-calligraphy text-2xl text-gold-400 tracking-wider">立繪表情</h3>
+            <button type="button" onclick="closeExpressionsModal()" aria-label="關閉" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-parchment-300/20 bg-ink-800 text-parchment-200"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
-          <div class="p-5 space-y-3">
+          <div class="space-y-3">
             <p class="text-sm leading-relaxed text-parchment-300/75">
               上傳唔同表情嘅立繪並命名（例如常態／笑／怒／驚）。場景發言時揀用邊個表情，
               該句對白同場上立繪即時切換；唔揀就用返原本半身圖。
@@ -1683,13 +1681,12 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
-        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情搬去右上角圖示掣、半身圖改名</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡右上角「檢視模式」右邊加咗金邊線條圖示掣（唔用 emoji、唔顯示數量），撳開視窗管理立繪表情，新增／改名／換圖／排序／刪除全部搬入視窗，卡入面一大版表情區移除；手機版表情兩欄排列<br>角色卡、編輯表、表情管理同場景說明入面「全身圖」說明全部改為「半身圖」，上傳／更換／移除同場景用法不變<br>已上 dustworld 線上版（版本 20261231-2247-expression-button-halfbody）</p></article>
-        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情搬去右上角 emoji 掣</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡右上角「檢視模式」右邊加表情掣，撳開視窗管理立繪表情，唔再喺卡入面佔一大版；其後圖示同數字顯示按主持人指示調整（見上一條）<br>已上 dustworld 線上版（版本 20261231-2247-expression-button-halfbody）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情搬去右上角圖示掣、半身圖改名</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡右上角「檢視模式」右邊加咗金邊線條圖示掣（唔用 emoji、唔顯示數量），撳開視窗管理立繪表情，新增／改名／換圖／排序／刪除全部搬入視窗，卡入面一大版表情區移除；手機版表情兩欄排列<br>角色卡、編輯表、表情管理同場景說明入面「全身圖」說明全部改為「半身圖」，上傳／更換／移除同場景用法不變<br>已上 dustworld 線上版（版本 20261231-2315-expression-button-halfbody-parity）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修正立繪表情 failed to fetch</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">立繪表情六處接口漏咗 /api/dustworld 前綴，打去錯路徑俾瀏覽器擋住，角色卡表情區顯示 failed to fetch<br>已補返前綴，載入／新增／改名／換圖／排序／刪除全部行返正確接口；已存表情數據無受影響<br>已上 dustworld 線上版（版本 20261231-2124-expression-path-fix）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">小成間距拉返原招 +3（Lv8 修為提升後）</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">小成＝原招 +3、大成＝小成 +3；原 Lv5 嗰批小成拉到 Lv7（+2），避開 Lv8 修為提升位<br>共 13 處：天罡鬥神流攻守切換．大成 Lv9；月華仙經水中月．小成 Lv7；乾坤貔貅功陰陽調和．小成／乾貔破．小成 Lv7、陰陽圓融 Lv9；來自西方的公主領袖氣質・小成／靈炁放出・小成 Lv7；鴉色噪月曲鏡像鴉影・小成 Lv7、寒鴉散亂飛・小成 Lv9；水月鏡花訣月影照佳人・小成／鏡海游鯤・小成 Lv10；紅蓮淨火經火蓮綻放・小成／蓮火初綻・大成 Lv7<br>舊例外保留：嗟夫刀法逐日追風・大成 Lv10、月華仙經月華漸盛 Lv6；公式門檻同原文境界句一併同步<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">全功法 Lv8 修為提升</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">Lv8＝特性／被動「修為提升」（自選一項屬性值 +2，或者兩項各 +1），原 Lv8 或以上招式順延一級<br>線上版 14 門功法入面 10 門受影響；蛟龍拳法、五獸真形、青元劍訣、三才劍法譜最高 Lv7，不變<br>新上限：天罡鬥神流／血煞劍訣 Lv9；月華仙經、乾坤貔貅功、來自西方的公主、青囊金針訣、嗟夫刀法、鴉色噪月曲、紅蓮淨火經 Lv11；水月鏡花訣 Lv13<br>角色卡 Lv8 嗰份同 Lv4 分開揀、分開計入加值並標明 Lv8，可改；未揀有「修為提升未揀（Lv8）」提示，撳入去跳去揀屬性。線上版自選只限六維<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版場景立繪露出大半身、通知與模式移至跑團右邊</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機場景對白框矮啲，控制壓成兩行緊湊（身份／表情／擲骰一行；B／輸入／發言一行），底部留白移除，立繪露出頭至上半身<br>通知設定同場景／地圖模式切換喺跑團標題同一行右邊，手機用短名「場景／地圖」<br>桌面版排版不變<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
-        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情（參考 Cocofolia）</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡新增「立繪表情」：上傳多張命名表情圖（例如常態／笑／怒／驚），可改名、換圖、排序、刪除；玩家只改自己角色，主持人全部可改<br>場景發言喺身份旁邊揀表情（連「原本立繪」），該句對白同場上立繪即時切換，名牌同對話歷史顯示表情名；唔揀用返原本全身圖<br>每句對白存表情快照，追看逐句切換；之後改名／換圖／刪除唔影響舊對白<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情（參考 Cocofolia）</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡新增「立繪表情」：上傳多張命名表情圖（例如常態／笑／怒／驚），可改名、換圖、排序、刪除；玩家只改自己角色，主持人全部可改<br>場景發言喺身份旁邊揀表情（連「原本立繪」），該句對白同場上立繪即時切換，名牌同對話歷史顯示表情名；唔揀用返原本半身圖<br>每句對白存表情快照，追看逐句切換；之後改名／換圖／刪除唔影響舊對白<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版角色卡名字完整顯示</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機名冊卡個名唔再俾玩家牌同置頂／其他／刪除掣擠窄，長名可以換行完整顯示<br>玩家牌同掣欄搬去卡底一行；桌面版排版不變<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">頂欄縮窄、通知設定入跑團、移除頂欄擲骰掣</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">頂欄跟 Muse 版縮窄（內距、紅印同標題細一號、分頁同按鈕矮啲）<br>通知設定掣由頂欄搬入跑團頁標題行；頂欄擲骰掣移除，擲骰記錄保留<br>已上 dustworld 線上版（版本 20261231-1115-topbar-narrow）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-30</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">底欄圖示跟 Muse 版</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機底欄五個圖示換返 Muse 版同款線條圖示（角色庫雙人、功法書脊、跑團雙劍、地圖摺圖、更新紀錄回溯時鐘）<br>已上 dustworld 線上版（版本 20261230-1905-nav-icons-lucide）</p></article>
@@ -3502,7 +3499,7 @@
       if (!el || el.dataset.done) return;
       el.dataset.done = '1';
       el.innerHTML = EXPRESSION_NAME_SUGGESTIONS.map(name =>
-        `<button type="button" onclick="document.getElementById('expression-new-name').value='${name}'; document.getElementById('expression-new-name').focus();" class="rounded-full border border-gold-500/35 bg-ink-900/70 px-2.5 py-1 text-xs text-parchment-200 transition hover:border-jade-400 hover:text-jade-300">${name}</button>`
+        `<button type="button" onclick="document.getElementById('expression-new-name').value='${name}'; document.getElementById('expression-new-name').focus();" class="inline-flex min-h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-parchment-300/20 bg-ink-800 px-2.5 py-0.5 text-xs text-parchment-200 transition hover:bg-ink-700 hover:border-gold-500/50">${name}</button>`
       ).join('');
     }
     function renderExpressions() {
@@ -3516,10 +3513,10 @@
         return;
       }
       if (!list.length) {
-        listEl.innerHTML = '<p class="text-sm text-parchment-300/70">未有表情立繪，場景入面用原本半身圖。喺下面輸入表情名稱，再上傳圖片新增。</p>';
+        listEl.innerHTML = '<p class="rounded-lg border border-dashed border-gold-500/35 bg-ink-950/50 px-3 py-3 text-sm text-parchment-300/70">未有表情立繪，場景入面用原本半身圖。喺下面輸入表情名稱，再上傳圖片新增。</p>';
         return;
       }
-      listEl.innerHTML = '<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">'
+      listEl.innerHTML = '<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">'
         + list.map((expr, index) => {
           const renaming = expressionRenameId === expr.id;
           return `<figure class="min-w-0 overflow-hidden rounded-xl border border-gold-500/30 bg-ink-950/60">

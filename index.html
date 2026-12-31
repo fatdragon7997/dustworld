@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261231-2021-lv8-expressions-mobile';
+    window.DW_BUILD = '20261231-2124-expression-path-fix';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -1675,6 +1675,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修正立繪表情 failed to fetch</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">立繪表情六處接口漏咗 /api/dustworld 前綴，打去錯路徑俾瀏覽器擋住，角色卡表情區顯示 failed to fetch<br>已補返前綴，載入／新增／改名／換圖／排序／刪除全部行返正確接口；已存表情數據無受影響<br>已上 dustworld 線上版（版本 20261231-2124-expression-path-fix）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">小成間距拉返原招 +3（Lv8 修為提升後）</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">小成＝原招 +3、大成＝小成 +3；原 Lv5 嗰批小成拉到 Lv7（+2），避開 Lv8 修為提升位<br>共 13 處：天罡鬥神流攻守切換．大成 Lv9；月華仙經水中月．小成 Lv7；乾坤貔貅功陰陽調和．小成／乾貔破．小成 Lv7、陰陽圓融 Lv9；來自西方的公主領袖氣質・小成／靈炁放出・小成 Lv7；鴉色噪月曲鏡像鴉影・小成 Lv7、寒鴉散亂飛・小成 Lv9；水月鏡花訣月影照佳人・小成／鏡海游鯤・小成 Lv10；紅蓮淨火經火蓮綻放・小成／蓮火初綻・大成 Lv7<br>舊例外保留：嗟夫刀法逐日追風・大成 Lv10、月華仙經月華漸盛 Lv6；公式門檻同原文境界句一併同步<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">全功法 Lv8 修為提升</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">Lv8＝特性／被動「修為提升」（自選一項屬性值 +2，或者兩項各 +1），原 Lv8 或以上招式順延一級<br>線上版 14 門功法入面 10 門受影響；蛟龍拳法、五獸真形、青元劍訣、三才劍法譜最高 Lv7，不變<br>新上限：天罡鬥神流／血煞劍訣 Lv9；月華仙經、乾坤貔貅功、來自西方的公主、青囊金針訣、嗟夫刀法、鴉色噪月曲、紅蓮淨火經 Lv11；水月鏡花訣 Lv13<br>角色卡 Lv8 嗰份同 Lv4 分開揀、分開計入加值並標明 Lv8，可改；未揀有「修為提升未揀（Lv8）」提示，撳入去跳去揀屬性。線上版自選只限六維<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">手機版場景立繪露出大半身、通知與模式移至跑團右邊</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">手機場景對白框矮啲，控制壓成兩行緊湊（身份／表情／擲骰一行；B／輸入／發言一行），底部留白移除，立繪露出頭至上半身<br>通知設定同場景／地圖模式切換喺跑團標題同一行右邊，手機用短名「場景／地圖」<br>桌面版排版不變<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
@@ -3539,7 +3540,7 @@
       renderExpressions();
       try {
         const body = await cloudApiRequest(
-          '/characters/' + encodeURIComponent(charId) + '/expressions',
+          '/api/dustworld/characters/' + encodeURIComponent(charId) + '/expressions',
           'GET', undefined, '載入立繪表情');
         expressionsCache[charId] = Array.isArray(body.expressions) ? body.expressions : [];
       } catch (err) {
@@ -3583,7 +3584,7 @@
         try {
           if (!dataUrl) throw new Error('讀取圖片失敗，請再試一次。');
           const body = await cloudApiRequest(
-            '/characters/' + encodeURIComponent(char.id) + '/expressions',
+            '/api/dustworld/characters/' + encodeURIComponent(char.id) + '/expressions',
             'POST', { name, image: dataUrl }, '新增立繪表情');
           expressionsCache[char.id] = [...(expressionsCache[char.id] || []), body.expression];
           nameInput.value = '';
@@ -3613,7 +3614,7 @@
       expressionBusyUi(true);
       try {
         const body = await cloudApiRequest(
-          '/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
+          '/api/dustworld/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
           'PATCH', { name }, '改表情名');
         expressionsCache[char.id] = (expressionsCache[char.id] || [])
           .map(e => e.id === exprId ? body.expression : e);
@@ -3636,7 +3637,7 @@
         try {
           if (!dataUrl) throw new Error('讀取圖片失敗，請再試一次。');
           const body = await cloudApiRequest(
-            '/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
+            '/api/dustworld/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
             'PATCH', { image: dataUrl }, '換表情圖');
           expressionsCache[char.id] = (expressionsCache[char.id] || [])
             .map(e => e.id === exprId ? body.expression : e);
@@ -3654,7 +3655,7 @@
       expressionBusyUi(true);
       try {
         const body = await cloudApiRequest(
-          '/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
+          '/api/dustworld/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
           'PATCH', { direction }, '排序立繪表情');
         if (Array.isArray(body.expressions)) expressionsCache[char.id] = body.expressions;
       } catch (err) {
@@ -3671,7 +3672,7 @@
       expressionBusyUi(true);
       try {
         await cloudApiRequest(
-          '/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
+          '/api/dustworld/characters/' + encodeURIComponent(char.id) + '/expressions/' + encodeURIComponent(exprId),
           'DELETE', undefined, '刪除立繪表情');
         expressionsCache[char.id] = (expressionsCache[char.id] || []).filter(e => e.id !== exprId);
         showToast('已刪除表情');

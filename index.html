@@ -9,7 +9,7 @@
     // 可以長時間行緊舊碼。每次開頁／返嚟前景時攞一次細 version.txt
     // （no-store），發現有新版就自動重新載入一次（每版每 session
     // 最多一次，唔會 loop）。之後每次推送要同步更新 version.txt。
-    window.DW_BUILD = '20261231-2315-expression-button-halfbody-parity';
+    window.DW_BUILD = '20261231-2330-dialogue-box-lower';
     (function () {
       var lastCheck = 0;
       function check() {
@@ -671,7 +671,7 @@
     .play-scene[data-count="3"]{--slot-scale:.92}
     .play-scene[data-count="4"]{--slot-scale:.84}
     .play-scene[data-count="5"]{--slot-scale:.76}
-    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,96px) - 56px);
+    .play-portrait{position:absolute;bottom:calc(var(--play-dialogue-h,8.9rem) - 3.5rem);
       width:54%;height:calc(58% * var(--slot-scale));
       pointer-events:none;transition:transform .5s;transform-origin:50% 100%}
     @media (max-width:639px){
@@ -683,16 +683,16 @@
          Muse 手機 calc(100dvh - 13rem)、最少 500px。 */
       .play-scene{height:calc(100dvh - 13rem) !important;min-height:500px !important}
       .play-portrait{height:calc(54% * var(--slot-scale) + 3.5rem);
-        bottom:calc(var(--play-dialogue-h,96px) - 3.5rem)}
-      .play-dialogue{padding:16px 12px 12px}
-      .play-dialogue-text{font-size:15px;line-height:1.5;min-height:2.9rem}
+        bottom:calc(var(--play-dialogue-h,8.9rem) - 3.5rem)}
+      .play-dialogue{padding:12px 12px 8px}
+      .play-dialogue-text{font-size:15px;line-height:1.375;min-height:2.55rem}
       #play-input{min-height:36px}
     }
     @media (min-width:640px){
-      .play-portrait{width:34%;height:calc(60% * var(--slot-scale))}
+      .play-portrait{width:34%;height:calc(48% * var(--slot-scale) + 3.5rem);bottom:calc(var(--play-dialogue-h,8.3rem) - 3.5rem)}
     }
     @media (min-width:1024px){
-      .play-portrait{width:28%;height:calc(62% * var(--slot-scale))}
+      .play-portrait{width:28%;height:calc(52% * var(--slot-scale) + 3.5rem)}
     }
     .play-portrait-frame{position:absolute;inset:0;overflow:hidden;
       -webkit-mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent);
@@ -726,28 +726,28 @@
       .play-seal-plate{width:64px;height:96px}
       .play-avatar-plate{width:96px;height:96px}
     }
-    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:66px;white-space:nowrap;z-index:2;
+    .play-portrait-name{position:absolute;left:50%;transform:translateX(-50%);bottom:4.75rem;white-space:nowrap;z-index:2;
       background:rgba(0,0,0,.62);border:1px solid rgba(230,190,90,.5);color:#f5d782;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700}
     /* DEMO 對白框（SceneDemo）：金邊漸變底、浮起名牌、宣紙大字、打字游標 */
     .play-dialogue{position:absolute;left:0;right:0;bottom:0;z-index:40;
       border-top:1px solid rgba(201,158,54,.45);
-      background:linear-gradient(180deg,rgba(10,12,14,.78),rgba(10,12,14,.94));
-      backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-      padding:20px 16px 16px;cursor:pointer}
-    @media (min-width:640px){.play-dialogue{padding:20px 24px 64px}}
-    .play-nameplate{position:absolute;top:-14px;left:16px;z-index:41;
+      background:linear-gradient(180deg,rgba(10,12,14,.66),rgba(10,12,14,.9));
+      backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+      padding:12px 12px 8px;cursor:pointer}
+    @media (min-width:640px){.play-dialogue{padding:14px 24px 16px}}
+    .play-nameplate{position:absolute;top:-12px;left:16px;z-index:41;
       font-family:'Ma Shan Zheng','LXGW WenKai TC',cursive;font-size:17px;line-height:1.25;
       padding:3px 16px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.55);letter-spacing:.06em}
-    @media (min-width:640px){.play-nameplate{left:24px}}
+    @media (min-width:640px){.play-nameplate{left:24px;top:-14px}}
     .play-plate-narration{background:#9c3226;color:#fff}
     .play-plate-npc{background:#5a3d23;color:#f3e5c3}
     .play-plate-dice{background:#1e6b4a;color:#fff}
     .play-plate-tonia{background:#16283f;color:#e6cd8a}
     .play-plate-dongguo{background:#10382e;color:#a7e8c8}
     .play-plate-char{background:#10382e;color:#e6cd8a}
-    .play-dialogue-text{color:#f6edd6;font-size:16px;line-height:1.75;min-height:3.4rem;
+    .play-dialogue-text{color:#f6edd6;font-size:15px;line-height:1.375;min-height:2.55rem;
       white-space:pre-wrap;word-break:break-word;font-family:'LXGW WenKai TC','Noto Serif TC',serif}
-    @media (min-width:640px){.play-dialogue-text{font-size:18px;line-height:2;min-height:3.8rem}}
+    @media (min-width:640px){.play-dialogue-text{font-size:17px;line-height:1.625;min-height:3.3rem}}
     .play-type-cursor{color:#e6cd8a;animation:playCursorBlink .8s steps(1) infinite}
     /* 發言輸入：長文自動增高（JS autoGrowPlayInput），上限後欄內捲；
        16px 字體避免 iOS Safari 聚焦自動放大頁面 */
@@ -1681,6 +1681,7 @@
       <h2 class="font-calligraphy text-2xl sm:text-3xl text-gold-400 tracking-wider"><i class="fa-solid fa-scroll text-jade-400 mr-2"></i>更新紀錄</h2>
       <p class="text-xs sm:text-sm text-parchment-300/75 mt-1">以下為已上線上版的更新，由新至舊排列。</p>
     </div>
+        <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">場景對白框再縮矮貼底</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">場景對白框再縮矮、貼底：上下內距收細，桌面版底留白收走，對白字區收矮，底色透少少，背景圖露出更多<br>立繪框底跟對白框實測高度貼齊新框頂，立繪同名牌唔俾對白框遮；發言、表情揀選、擲骰同下一句控制不變<br>已上 dustworld 線上版（版本 20261231-2330-dialogue-box-lower）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">立繪表情搬去右上角圖示掣、半身圖改名</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">角色卡右上角「檢視模式」右邊加咗金邊線條圖示掣（唔用 emoji、唔顯示數量），撳開視窗管理立繪表情，新增／改名／換圖／排序／刪除全部搬入視窗，卡入面一大版表情區移除；手機版表情兩欄排列<br>角色卡、編輯表、表情管理同場景說明入面「全身圖」說明全部改為「半身圖」，上傳／更換／移除同場景用法不變<br>已上 dustworld 線上版（版本 20261231-2315-expression-button-halfbody-parity）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">修正立繪表情 failed to fetch</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">立繪表情六處接口漏咗 /api/dustworld 前綴，打去錯路徑俾瀏覽器擋住，角色卡表情區顯示 failed to fetch<br>已補返前綴，載入／新增／改名／換圖／排序／刪除全部行返正確接口；已存表情數據無受影響<br>已上 dustworld 線上版（版本 20261231-2124-expression-path-fix）</p></article>
         <article class="dao-card rounded-2xl p-5"><div class="flex flex-wrap items-center gap-2 border-b border-gold-500/20 pb-3"><span class="text-xs text-jade-300 font-semibold tracking-wider">2026-12-31</span><h3 class="font-calligraphy text-xl text-gold-400 tracking-wider">小成間距拉返原招 +3（Lv8 修為提升後）</h3><span class="ml-auto px-2 py-0.5 rounded bg-jade-500/15 border border-jade-400/40 text-jade-300 text-[10px] font-bold">已上線上版</span></div><p class="text-sm text-parchment-200/90 leading-relaxed mt-3">小成＝原招 +3、大成＝小成 +3；原 Lv5 嗰批小成拉到 Lv7（+2），避開 Lv8 修為提升位<br>共 13 處：天罡鬥神流攻守切換．大成 Lv9；月華仙經水中月．小成 Lv7；乾坤貔貅功陰陽調和．小成／乾貔破．小成 Lv7、陰陽圓融 Lv9；來自西方的公主領袖氣質・小成／靈炁放出・小成 Lv7；鴉色噪月曲鏡像鴉影・小成 Lv7、寒鴉散亂飛・小成 Lv9；水月鏡花訣月影照佳人・小成／鏡海游鯤・小成 Lv10；紅蓮淨火經火蓮綻放・小成／蓮火初綻・大成 Lv7<br>舊例外保留：嗟夫刀法逐日追風・大成 Lv10、月華仙經月華漸盛 Lv6；公式門檻同原文境界句一併同步<br>已上 dustworld 線上版（版本 20261231-2021-lv8-expressions-mobile）</p></article>
@@ -7985,7 +7986,7 @@ if (!matchedClass) {
           '<div class="play-dialogue-text"><span id="play-dialogue-text">' + dlg.html + '</span>' +
           (dlg.typing ? '<span id="play-type-cursor" class="play-type-cursor">▌</span>' : '') + '</div></div>' +
           '</div>' +
-          '<div class="mt-2">' + playSpeakerBarHtml() + '</div></div>';
+          '<div class="mt-0.5 sm:mt-1">' + playSpeakerBarHtml() + '</div></div>';
         if (playHistoryOpen) {
           h += '<div id="play-history" onscroll="playHistoryScroll(this)" class="absolute inset-x-3 top-3 bottom-28 z-50 rounded-2xl border border-gold-500/40 p-4 overflow-y-auto" style="background:rgba(10,12,14,.94)">' +
             '<div class="flex items-center justify-between mb-2"><span class="font-bold text-gold-300">對話歷史</span>' +
